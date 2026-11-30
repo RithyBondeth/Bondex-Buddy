@@ -4,6 +4,8 @@ import { clipboardView } from './clipboard-view';
 import { native, readAgents } from './api';
 import { button, element, errorMessage } from './dom';
 import { icon } from './icons';
+import blueJelly from '../../website/public/pets/blue-jelly.png';
+import '../../website/shared/pocket-themes.css';
 import './panel.css';
 
 const root = document.querySelector<HTMLElement>('#buddy');
@@ -11,14 +13,16 @@ if (!root) throw new Error('Buddy panel root is missing');
 root.classList.add('buddy-surface');
 document.body.classList.add('buddy-page');
 
-const header = element('header', 'panel-header');
+const header = element('header', 'panel-header habitat-strip');
+header.dataset.pocketTheme = 'blue-jelly';
 const identity = element('div', 'panel-brand');
-const portrait = element('div', 'ember-portrait');
-portrait.setAttribute('aria-hidden', 'true');
+const portrait = element('img', 'panel-portrait');
+portrait.alt = '';
+portrait.src = blueJelly;
 const title = element('div');
 title.append(
-  element('h1', '', 'Ember'),
-  element('p', '', 'Your little desktop buddy'),
+  element('p', '', 'Bondex Buddy'),
+  element('h1', '', 'Buddy tools'),
 );
 identity.append(portrait, title);
 const local = element(
@@ -38,6 +42,8 @@ const agentTab = button('AI agents', 'panel-tab');
 agentTab.id = 'agents-tab';
 agentTab.setAttribute('role', 'tab');
 agentTab.setAttribute('aria-controls', 'agents-panel');
+clipTab.prepend(icon('clipboard'));
+agentTab.prepend(icon('agents'));
 tabs.append(clipTab, agentTab);
 const notice = element('p', 'panel-notice');
 notice.setAttribute('role', 'status');
@@ -51,14 +57,10 @@ const clipboard = clipboardView(announce);
 const agents = agentsView(announce);
 const body = element('div', 'panel-body');
 body.append(clipboard.section, agents.section);
-const footer = element('footer', 'panel-footer');
-const heart = icon('heart');
-heart.classList.add('footer-paw');
-footer.append(element('span', '', 'A calmer corner of your desktop.'), heart);
-root.append(header, tabs, notice, body, footer);
+root.append(header, tabs, notice, body);
 if (!native)
   announce(
-    'Preview only. Sample clips are optional; clipboard capture and agent setup run in the desktop app.',
+    'Try sample clips here. Clipboard capture and agent connections run in the desktop app.',
   );
 
 let active: 'clipboard' | 'agents' =

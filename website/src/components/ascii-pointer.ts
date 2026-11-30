@@ -2,7 +2,6 @@ const cellWidth = 9;
 const cellHeight = 13;
 const tileColumns = 112;
 const tileRows = 48;
-const ramp = '.:-~=+*o%#';
 const code = '01{}[]<>/+=*#$%&@?!';
 export const fieldSize = 216;
 const half = fieldSize / 2;
@@ -21,37 +20,6 @@ function ribbonAt(col: number, row: number) {
 
 const hash = (col: number, row: number) =>
   (Math.imul(col, 73856093) ^ Math.imul(row, 19349663)) >>> 0;
-
-export function makeAsciiRibbon(ink: string, accent: string) {
-  const canvas = document.createElement('canvas');
-  canvas.width = tileColumns * cellWidth;
-  canvas.height = tileRows * cellHeight;
-  const pen = canvas.getContext('2d');
-  if (!pen) return 'none';
-  pen.font = '500 10px monospace';
-  pen.textAlign = 'center';
-  pen.textBaseline = 'middle';
-
-  for (let row = 0; row < tileRows; row++) {
-    for (let col = 0; col < tileColumns; col++) {
-      const distance = ribbonAt(col, row);
-      if (distance > 0.47) continue;
-      const contour = (0.5 + 0.5 * Math.cos(distance * 31)) ** 6;
-      const density = (1 - distance / 0.47) * (0.33 + contour * 0.67);
-      const edgeWeight =
-        0.48 + 0.52 * Math.cos((Math.PI * col) / tileColumns) ** 2;
-      pen.globalAlpha = 0.22 * density * edgeWeight;
-      pen.fillStyle = contour > 0.62 ? accent : ink;
-      pen.fillText(
-        ramp[Math.floor(density * (ramp.length - 1))],
-        col * cellWidth + columnOffset,
-        row * cellHeight + rowOffset,
-      );
-    }
-  }
-
-  return `url("${canvas.toDataURL()}")`;
-}
 
 export function paintAsciiWake(
   pen: CanvasRenderingContext2D,

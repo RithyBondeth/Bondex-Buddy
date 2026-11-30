@@ -19,11 +19,11 @@ export function Reveal({
     <motion.div
       className={className}
       data-reveal
-      initial={reduce ? false : { opacity: 0, y: 22 }}
+      initial={reduce ? false : { opacity: 0.65, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{
-        duration: reduce ? 0 : 0.8,
+        duration: reduce ? 0 : 0.48,
         delay: reduce ? 0 : delay,
         ease: easeOut,
       }}

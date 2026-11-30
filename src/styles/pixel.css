@@ -2,15 +2,15 @@
 
 :root {
   color-scheme: dark;
-  --ink: #f7f7f5;
-  --muted: #b0b0b0;
-  --line: #323232;
-  --surface: #101010;
-  --paper: #080808;
-  --peach: #ffd1a1;
-  --raised: #202020;
-  --accent: #f3efe8;
-  --action-ink: #101010;
+  --ink: #f0f4fb;
+  --muted: #abb9ce;
+  --line: #344052;
+  --surface: #17202d;
+  --paper: #0e1520;
+  --peach: #95e7d9;
+  --raised: #233044;
+  --accent: #a4ebe0;
+  --action-ink: #17202d;
   --pixel-font: 'Pixelify Sans Variable', ui-monospace, monospace;
   --pixel-radius: 6px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -25,4 +25,21 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+.habitat-strip {
+  position: relative;
+  isolation: isolate;
+}
+.habitat-strip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, var(--surface) 4%, transparent 100%),
+    url('../../website/public/habitat/companion-strips.webp') center
+      var(--habitat-row, 30%) / 100% 1100% no-repeat;
 }

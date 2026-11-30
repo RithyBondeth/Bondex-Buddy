@@ -2,7 +2,11 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { button, element, errorMessage, type Announce } from '../buddy/dom';
 import { canEquip, canWear, freshProgress } from '../engine/progress';
-import { companionNames, isCompanion } from '../engine/companions';
+import {
+  companionNames,
+  isCompanion,
+  type CompanionId,
+} from '../engine/companions';
 import { WATER_INTERVALS, isWaterInterval } from '../engine/water';
 import type { HabitatChange, HabitatSettings } from '../platform/settings';
 
@@ -39,7 +43,10 @@ export function settingsGroup(title: string) {
   return group;
 }
 
-export function habitatSettings(announce: Announce) {
+export function habitatSettings(
+  announce: Announce,
+  onCompanion: (id: CompanionId) => void,
+) {
   const section = element('div', 'settings-pane');
   const appearance = settingsGroup('Appearance');
   const companion = settingSelect(Object.entries(companionNames));
@@ -148,6 +155,7 @@ export function habitatSettings(announce: Announce) {
       );
     decor.value = snapshot.progress.decor;
     companion.value = snapshot.progress.companion;
+    onCompanion(snapshot.progress.companion);
     outfit.value = snapshot.progress.outfit;
     lighting.value = snapshot.progress.lighting;
     ghost.checked = snapshot.progress.ghost;

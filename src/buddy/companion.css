@@ -8,6 +8,11 @@
   --accent: var(--pocket-color);
   --action-ink: #15191c;
   --recess: color-mix(in srgb, var(--surface) 73%, black);
+  --pocket-highlight: color-mix(
+    in srgb,
+    var(--pocket-color) 26%,
+    var(--surface)
+  );
   position: absolute;
   /* Insets and radius match hits_pocket() in Rust. */
   inset: 10px 10px 76px;
@@ -15,7 +20,7 @@
   flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
+  background: linear-gradient(150deg, var(--surface), var(--recess));
   box-shadow:
     0 8px 18px #160a0770,
     inset 0 1px #ffffff15;
@@ -118,8 +123,8 @@
   width: calc(100% / 4);
   border-radius: 6px;
   border: 1px solid var(--pocket-trim);
-  background: var(--raised);
-  box-shadow: inset 0 1px #ffffff14;
+  background: linear-gradient(160deg, var(--pocket-highlight), var(--raised));
+  box-shadow: inset 0 1px #ffffff24;
   transform: translateX(var(--tab-offset, 0%));
   transition: transform 330ms var(--ease-out);
   pointer-events: none;
@@ -231,10 +236,10 @@
   gap: 4px;
   padding: 2px 5px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 20px;
   background: var(--surface);
-  color: var(--muted);
-  font-size: 9px;
+  color: var(--ink);
+  font-size: 10px;
   font-weight: 650;
 }
 .buddy-surface .focus-status::before {
@@ -247,7 +252,8 @@
   font: 550 clamp(32px, 14vw, 42px) / 1 var(--pixel-font);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
-  color: var(--ink);
+  color: var(--peach);
+  text-shadow: 0 2px 5px #0008;
 }
 .buddy-surface [data-state='running'] {
   --timer-accent: var(--peach);
@@ -650,8 +656,7 @@
   isolation: isolate;
   overflow: hidden;
 }
-.buddy-surface .pocket-bar::before,
-.buddy-surface .focus-card::before {
+.buddy-surface .pocket-bar::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -661,6 +666,8 @@
   mask-image: linear-gradient(100deg, transparent 25%, #000a 77%, black);
 }
 .buddy-surface .focus-card {
+  background: var(--surface);
+  border-color: var(--pocket-highlight);
   border-inline-start: 2px solid var(--pocket-trim);
 }
 .buddy-surface .focus-clock-row {
@@ -686,4 +693,47 @@
 }
 .buddy-surface .pocket-ability:hover {
   border-color: var(--accent);
+}
+
+.companion-sheet .focus-card::after {
+  opacity: 0.65;
+}
+.buddy-surface .pocket-ability {
+  background: var(--recess);
+  border-color: var(--pocket-highlight);
+}
+.buddy-surface .focus-status::before {
+  border-radius: 50%;
+}
+.buddy-surface .pocket-portrait {
+  box-shadow: inset 0 1px #ffffff24;
+}
+.buddy-surface .focus-actions button {
+  transition:
+    background 140ms ease,
+    transform 160ms var(--ease-out);
+}
+.buddy-surface .pocket-tab svg {
+  transition: transform 200ms var(--ease-out);
+}
+.buddy-surface .pocket-tab[aria-selected='true'] svg {
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .companion-open [data-state='running'] .focus-status::before {
+    animation: focus-beat 2.5s ease-in-out infinite;
+  }
+  .companion-open [data-state='running'] .focus-card {
+    border-inline-start-color: var(--timer-accent);
+  }
+}
+@keyframes focus-beat {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }

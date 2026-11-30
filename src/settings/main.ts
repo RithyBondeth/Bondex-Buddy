@@ -2,17 +2,22 @@ import { isTauri } from '@tauri-apps/api/core';
 import { button, element, errorMessage } from '../buddy/dom';
 import { habitatSettings } from './habitat';
 import { integrationSettings } from './integrations';
+import { icon } from '../buddy/icons';
+import { companionNames } from '../engine/companions';
+import { companionArt } from '../rendering/companion-art';
+import '../../website/shared/pocket-themes.css';
 import '../buddy/panel.css';
 import './settings.css';
 
 const root = document.querySelector<HTMLElement>('#settings');
 if (!root) throw new Error('Settings root is missing');
-const header = element('header', 'panel-header');
+const header = element('header', 'panel-header habitat-strip');
 const identity = element('div', 'panel-brand');
-const portrait = element('span', 'ember-portrait');
-portrait.setAttribute('aria-hidden', 'true');
+const portrait = element('img', 'panel-portrait');
+portrait.alt = '';
 const title = element('div');
-title.append(element('h1', '', 'Settings'), element('p', '', 'Bondex Buddy'));
+const subtitle = element('p', '', 'Bondex Buddy');
+title.append(subtitle, element('h1', '', 'Settings'));
 identity.append(portrait, title);
 header.append(identity);
 
@@ -28,7 +33,25 @@ const announce = (text: string, error = false) => {
   notice.hidden = !text;
 };
 
-const habitat = habitatSettings(announce);
+const habitat = habitatSettings(announce, (id) => {
+  if (header.dataset.pocketTheme === id) return;
+  const previous = header.dataset.pocketTheme;
+  if (previous && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    header.querySelector('.outgoing-habitat')?.remove();
+    const background = element('span', 'outgoing-habitat habitat-strip');
+    background.dataset.pocketTheme = previous;
+    background.setAttribute('aria-hidden', 'true');
+    header.prepend(background);
+    const fade = background.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 280,
+      easing: 'ease-out',
+    });
+    fade.onfinish = () => background.remove();
+  }
+  header.dataset.pocketTheme = id;
+  portrait.src = companionArt[id];
+  subtitle.textContent = `Bondex Buddy · ${companionNames[id]}`;
+});
 const integrations = integrationSettings(announce);
 const panes = [habitat, integrations];
 const body = element('main', 'settings-body');
@@ -37,6 +60,7 @@ let selected = 0;
 const tabButtons = ['Companion', 'Clipboard & agents'].map((label, index) => {
   const pane = panes[index].section;
   const tab = button(label, 'panel-tab');
+  tab.prepend(icon(index === 0 ? 'style' : 'agents'));
   tab.id = `settings-tab-${index}`;
   tab.setAttribute('role', 'tab');
   pane.id = `settings-pane-${index}`;

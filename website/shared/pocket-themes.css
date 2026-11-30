@@ -1,5 +1,7 @@
+/* --habitat-row selects the companion’s landscape in companion-strips.webp. */
 /* Surface, accent, and a low-contrast instrument pattern shared by the pocket and habitat. */
 [data-pocket-theme='ember'] {
+  --habitat-row: 0%;
   --pocket-base: #251913;
   --pocket-color: #ffba78;
   --pocket-trim: #df784f;
@@ -11,16 +13,14 @@
   );
 }
 [data-pocket-theme='moon'] {
+  --habitat-row: 10%;
   --pocket-base: #1c1a32;
   --pocket-color: #d1c0ff;
   --pocket-trim: #9c92d5;
-  --pocket-pattern:
-    radial-gradient(circle at 5px 7px, #ffe6be88 0 1px, transparent 1.4px) 0 0 /
-      29px 22px,
-    radial-gradient(circle at 14px 3px, #c6baff66 0 1px, transparent 1.4px) 0
-      0 / 37px 27px;
+  --pocket-pattern: none;
 }
 [data-pocket-theme='moss'] {
+  --habitat-row: 20%;
   --pocket-base: #19291e;
   --pocket-color: #c1e998;
   --pocket-trim: #79a76e;
@@ -39,16 +39,14 @@
     );
 }
 [data-pocket-theme='blue-jelly'] {
+  --habitat-row: 30%;
   --pocket-base: #102842;
   --pocket-color: #69def5;
   --pocket-trim: #488fc5;
-  --pocket-pattern:
-    radial-gradient(circle at 7px 5px, #a1ecfb36 0 1px, transparent 2px) 0 0 /
-      25px 27px,
-    radial-gradient(circle at 16px 17px, #69def528 0 2px, transparent 3px) 0 0 /
-      37px 33px;
+  --pocket-pattern: none;
 }
 [data-pocket-theme='spider-man'] {
+  --habitat-row: 40%;
   --pocket-base: #171e32;
   --pocket-color: #ff99a2;
   --pocket-trim: #668ed5;
@@ -67,6 +65,7 @@
     );
 }
 [data-pocket-theme='iron-man'] {
+  --habitat-row: 50%;
   --pocket-base: #10272e;
   --pocket-color: #86f0ef;
   --pocket-trim: #bd8450;
@@ -80,6 +79,7 @@
     linear-gradient(#81fbff12 1px, transparent 1px) 0 0 / 8px 8px;
 }
 [data-pocket-theme='thor'] {
+  --habitat-row: 60%;
   --pocket-base: #22203b;
   --pocket-color: #c6ceff;
   --pocket-trim: #b299ed;
@@ -93,6 +93,7 @@
     linear-gradient(52deg, transparent 55%, #a79ad82b 56% 65%, transparent 66%);
 }
 [data-pocket-theme='hulk'] {
+  --habitat-row: 70%;
   --pocket-base: #1d2920;
   --pocket-color: #adf477;
   --pocket-trim: #9b88b0;
@@ -104,6 +105,7 @@
   );
 }
 [data-pocket-theme='captain-america'] {
+  --habitat-row: 80%;
   --pocket-base: #172539;
   --pocket-color: #b0d9ff;
   --pocket-trim: #db8e89;
@@ -116,6 +118,7 @@
   );
 }
 [data-pocket-theme='black-widow'] {
+  --habitat-row: 90%;
   --pocket-base: #291820;
   --pocket-color: #ffa1b8;
   --pocket-trim: #c26382;
@@ -127,6 +130,7 @@
     0 0 / 21px 15px;
 }
 [data-pocket-theme='hawkeye'] {
+  --habitat-row: 100%;
   --pocket-base: #231b30;
   --pocket-color: #ddb3ff;
   --pocket-trim: #b39b66;
