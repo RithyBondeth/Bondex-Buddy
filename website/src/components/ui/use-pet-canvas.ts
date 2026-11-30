@@ -26,12 +26,14 @@ export function usePetCanvas({
   hero,
   mood,
   calm,
+  playOnLoad = false,
 }: {
   kind: PetKind;
   image: string;
   hero?: HeroId;
   mood: PetMood;
   calm: boolean;
+  playOnLoad?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -215,6 +217,7 @@ export function usePetCanvas({
         });
         return contains(point.x / PET_RESOLUTION, point.y / PET_RESOLUTION);
       };
+      if (playOnLoad) behavior.current.reactionAt = now();
       draw(now());
       host.dataset.petReady = 'true';
       resume();
@@ -231,7 +234,7 @@ export function usePetCanvas({
       hitTest.current = null;
       delete host.dataset.petReady;
     };
-  }, [kind, image, hero, mood, calm]);
+  }, [kind, image, hero, mood, calm, playOnLoad]);
   return {
     root,
     canvas,

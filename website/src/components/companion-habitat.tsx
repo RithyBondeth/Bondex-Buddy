@@ -7,6 +7,7 @@ import {
   motion,
   useIsPresent,
   useMotionValue,
+  useSpring,
   useTransform,
 } from 'motion/react';
 import { HabitatAmbience } from '@/components/habitat-ambience';
@@ -16,7 +17,7 @@ import { easeInOut } from '@/lib/motion';
 import { useCalmMotion } from '@/components/motion-preferences';
 
 export const HABITAT_SIZES =
-  '(max-width: 523px) 88vw, (max-width: 767px) 460px, (max-width: 1340px) 42vw, 590px';
+  '(max-width: 760px) 100vw, (max-width: 1600px) 72vw, 1152px';
 
 export const HABITAT_DIMENSIONS = { width: 768, height: 512 };
 
@@ -53,9 +54,24 @@ function HabitatLayer({
     return (next - previous) / petWidth;
   };
   const reduce = useCalmMotion();
+  const driftX = useSpring(0, { stiffness: 105, damping: 21 });
+  const driftY = useSpring(0, { stiffness: 105, damping: 21 });
+  const lightX = useTransform(driftX, [-12, 12], [36, -36]);
+  const lightY = useTransform(driftY, [-8, 8], [15, -15]);
+  const center = () => {
+    driftX.set(0);
+    driftY.set(0);
+  };
   return (
     <motion.div
       ref={layer}
+      onPointerMove={(event) => {
+        if (reduce || event.pointerType !== 'mouse' || event.buttons) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        driftX.set(24 * ((event.clientX - bounds.left) / bounds.width - 0.5));
+        driftY.set(16 * ((event.clientY - bounds.top) / bounds.height - 0.5));
+      }}
+      onPointerLeave={center}
       className="habitat-layer"
       data-habitat={companion.habitat.id}
       aria-hidden={!present}
@@ -66,13 +82,23 @@ function HabitatLayer({
       exit={{ opacity: 0, y: reduce ? 0 : -5, scale: reduce ? 1 : 0.99 }}
       transition={{ duration: reduce ? 0 : 0.68, ease: easeInOut }}
     >
-      <Image
-        className="habitat-background"
-        src={companion.habitat.image}
-        alt=""
-        {...HABITAT_DIMENSIONS}
-        sizes={HABITAT_SIZES}
-        loading="eager"
+      <motion.div
+        className="habitat-scenery"
+        style={reduce ? undefined : { x: driftX, y: driftY }}
+      >
+        <Image
+          className="habitat-background"
+          src={companion.habitat.image}
+          alt=""
+          {...HABITAT_DIMENSIONS}
+          sizes={HABITAT_SIZES}
+          loading="eager"
+        />
+      </motion.div>
+      <motion.div
+        className="habitat-lightshafts"
+        aria-hidden="true"
+        style={reduce ? undefined : { x: lightX, y: lightY }}
       />
       <motion.div
         className="habitat-ground-shadow"

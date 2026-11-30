@@ -1,9 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { useState, useReducer } from 'react';
-import { motion, type Variants } from 'motion/react';
-import blueJellyIcon from '@/app/icon.png';
+import { useState, useReducer, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import {
   CompanionHabitat,
   HABITAT_DIMENSIONS,
@@ -16,29 +15,16 @@ import {
 import { avengers, companions } from '@/lib/companions';
 import { easeOut } from '@/lib/motion';
 import { useCalmMotion } from '@/components/motion-preferences';
+import { DeskSpiritGuide } from './desk-spirit-guide';
 import { AvengersLineup } from './avengers-lineup';
-import { AsciiLandscape } from './ascii-landscape';
 import '../../shared/pocket-themes.css';
 import { abilityNames } from '../../shared/abilities';
 import './companion-hero.css';
 
-const entrance: Variants = {
-  hidden: { opacity: 0, y: 15 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.72, ease: easeOut } },
-};
-
-const stillEntrance: Variants = {
-  visible: { opacity: 1, y: 0, transition: { duration: 0 } },
-};
-
-const entranceGroup: Variants = {
-  visible: { transition: { staggerChildren: 0.075 } },
-};
-
 const roster = [...companions, ...avengers];
 const avengersStart = companions.length;
 
-export function CompanionHero() {
+export function CompanionHero({ children }: { children: ReactNode }) {
   const [habitat, dispatch] = useReducer(
     reduceHabitatSelection,
     roster.length,
@@ -67,104 +53,43 @@ export function CompanionHero() {
 
   return (
     <>
-      <section className="hero" aria-labelledby="hero-heading">
-        <AsciiLandscape />
-        <motion.div
-          className="hero-copy"
-          data-reveal
-          initial={reduce ? false : 'hidden'}
-          animate="visible"
-          variants={reduce ? undefined : entranceGroup}
-        >
-          <motion.div
-            className="hero-eyebrow"
-            data-grid-avoid
-            data-reveal
-            variants={reduce ? stillEntrance : entrance}
-          >
-            <Image
-              className="hero-brand-icon"
-              src={blueJellyIcon}
-              alt=""
-              width={24}
-              height={24}
-              unoptimized
-            />
-            Desktop companions
-          </motion.div>
-          <motion.h1
-            id="hero-heading"
-            data-grid-avoid
-            data-reveal
-            variants={reduce ? stillEntrance : entrance}
-          >
-            A little life
-            <br />
-            <span className="pixel-headline">
-              <span className="sr-only">on your desk.</span>
-              <span aria-hidden="true">
-                {Array.from('on your desk.').map((letter, i) => (
-                  <i key={i} style={{ animationDelay: `${120 + i * 32}ms` }}>
-                    {letter === ' ' ? ' ' : letter}
-                  </i>
-                ))}
-              </span>
-            </span>
-          </motion.h1>
-          <motion.p
-            data-grid-avoid
-            data-reveal
-            variants={reduce ? stillEntrance : entrance}
-          >
-            Meet Blue Jelly, a little jellyfish that floats beside your work.
-            Pick a desktop companion to keep your focus timer, tasks, and files
-            close at hand.
-          </motion.p>
-          <motion.div
-            className="hero-actions"
-            data-reveal
-            variants={reduce ? stillEntrance : entrance}
-          >
-            <a
-              className="button button-primary"
-              href="#companions"
-              data-grid-avoid
-            >
-              Meet the companions{' '}
-              <span className="button-arrow" aria-hidden="true">
-                ↓
-              </span>
-            </a>
-            <a className="text-link" href="#how-it-works" data-grid-avoid>
-              Try a focus session <span aria-hidden="true">↗</span>
-            </a>
-          </motion.div>
-          <motion.p
-            className="platforms"
-            data-grid-avoid
-            data-reveal
-            variants={reduce ? stillEntrance : entrance}
-          >
-            For macOS and Windows
-          </motion.p>
-        </motion.div>
-        <motion.div
+      <section
+        className="hero"
+        aria-labelledby="hero-heading"
+        data-pocket-theme={companion.id}
+      >
+        <div
+          className="hero-stage"
           id="habitat-preview"
           role="region"
           tabIndex={-1}
-          className="hero-showcase"
-          data-pocket-theme={companion.id}
           aria-label="Interactive companion habitat"
-          data-reveal
-          initial={reduce ? false : { opacity: 0, y: 14, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{
-            duration: reduce ? 0 : 0.86,
-            delay: reduce ? 0 : 0.1,
-            ease: easeOut,
-          }}
         >
-          <div className="habitat-shell">
+          <div className="hero-copy">
+            <p className="hero-eyebrow">
+              <span aria-hidden="true" className="pixel-spark" /> Desktop
+              companions
+            </p>
+            <h1 id="hero-heading">
+              A little life
+              <br />
+              <span>on your desk.</span>
+            </h1>
+            <p className="hero-description">
+              A pixel companion for focus sessions, scattered tasks, and the
+              little breaks in between.
+            </p>
+            <div className="hero-actions">
+              <a className="button button-primary" href="#get-the-app">
+                Get Bondex Buddy
+              </a>
+              <a className="hero-demo" href="#how-it-works">
+                <span aria-hidden="true">▶</span> Try the timer
+              </a>
+            </div>
+            <p className="platforms">For macOS and Windows</p>
+          </div>
+          <div className="hero-habitat">
             <div className="habitat-preloads" aria-hidden="true">
               {roster.map((pet, index) => {
                 if (index !== habitat.requested) return null;
@@ -194,110 +119,101 @@ export function CompanionHero() {
                 );
               })}
             </div>
-            <div className="habitat-screen">
-              <div className="habitat-location">
-                <span className="habitat-light">{companion.habitat.light}</span>
-                <span className="habitat-title">{companion.habitat.label}</span>
-              </div>
-              <CompanionHabitat
-                companion={companion}
-                loading={loading}
-                onMessage={(pet, text) => setPetMessage({ pet, text })}
-              />
-            </div>
-            <div className="habitat-meta">
-              <div className="stage-name" aria-live="polite">
-                <motion.div
-                  key={companion.id}
-                  initial={reduce ? false : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: reduce ? 0 : 0.3, ease: easeOut }}
-                >
-                  <div className="companion-name">
-                    <span>{companion.name}</span>
-                  </div>
-                  <small>
-                    {petMessage?.pet === companion.id && petMessage.text
-                      ? petMessage.text
-                      : companion.trait}
-                  </small>
-                </motion.div>
-              </div>
-              <div
-                className="roster-switch"
-                role="group"
-                aria-label="Companion roster"
-              >
-                <button
-                  type="button"
-                  aria-pressed={!showAvengers}
-                  onClick={() => switchRoster(false)}
-                >
-                  Desk spirits
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={showAvengers}
-                  onClick={() => switchRoster(true)}
-                >
-                  Avengers
-                </button>
-              </div>
-            </div>
-            <div className="habitat-controls">
-              <div
-                className={
-                  showAvengers ? 'pet-picker avengers-picker' : 'pet-picker'
-                }
-                role="group"
-                aria-label="Preview a companion"
-              >
-                {choices.map((pet, i) => (
-                  <button
-                    key={pet.id}
-                    type="button"
-                    aria-pressed={habitat.requested === firstChoice + i}
-                    aria-label={
-                      'species' in pet
-                        ? `${pet.name}, ${pet.species}`
-                        : pet.name
-                    }
-                    data-pocket-theme={pet.id}
-                    onClick={() => choose(firstChoice + i)}
-                    className="pet-choice"
-                  >
-                    <Image
-                      src={pet.image}
-                      alt=""
-                      width={40}
-                      height={40}
-                      unoptimized
-                    />
-                    <span>{pet.name}</span>
-                    {habitat.requested === firstChoice + i && (
-                      <motion.span
-                        className="choice-indicator"
-                        layoutId="pet-choice-indicator"
-                        transition={{
-                          duration: reduce ? 0 : 0.38,
-                          ease: easeOut,
-                        }}
-                      />
-                    )}
-                  </button>
-                ))}
-              </div>
-              <p className="pet-interaction-hint" role="status">
-                {habitat.error !== null
-                  ? `${roster[habitat.error].name}’s scene couldn’t load. Choose them again to retry.`
-                  : loading
-                    ? `Getting ${roster[habitat.requested].name}’s habitat ready…`
-                    : `Tap pet for ${abilityNames[companion.id]} · Drag to move`}
-              </p>
+            <CompanionHabitat
+              companion={companion}
+              loading={loading}
+              onMessage={(pet, text) => setPetMessage({ pet, text })}
+            />
+            <div className="habitat-location">
+              <span className="habitat-light">{companion.habitat.light}</span>
+              <span className="habitat-title">{companion.habitat.label}</span>
             </div>
           </div>
-        </motion.div>
+        </div>
+        <div className="habitat-dock">
+          <div className="dock-heading">
+            <h2>Choose your companion</h2>
+            <div
+              className="roster-switch"
+              role="group"
+              aria-label="Companion roster"
+            >
+              <button
+                type="button"
+                aria-pressed={!showAvengers}
+                onClick={() => switchRoster(false)}
+              >
+                Desk spirits
+              </button>
+              <button
+                type="button"
+                aria-pressed={showAvengers}
+                onClick={() => switchRoster(true)}
+              >
+                Avengers
+              </button>
+            </div>
+          </div>
+          <div className="habitat-controls">
+            <div
+              className={
+                showAvengers ? 'pet-picker avengers-picker' : 'pet-picker'
+              }
+              role="group"
+              aria-label="Preview a companion"
+            >
+              {choices.map((pet, i) => (
+                <button
+                  key={pet.id}
+                  type="button"
+                  aria-pressed={habitat.requested === firstChoice + i}
+                  aria-label={
+                    'species' in pet ? `${pet.name}, ${pet.species}` : pet.name
+                  }
+                  data-pocket-theme={pet.id}
+                  onClick={() => choose(firstChoice + i)}
+                  className="pet-choice"
+                >
+                  <Image
+                    src={pet.image}
+                    alt=""
+                    width={40}
+                    height={40}
+                    unoptimized
+                  />
+                  <span className="pet-choice-name">{pet.name}</span>
+                  {habitat.requested === firstChoice + i && (
+                    <motion.span
+                      className="choice-indicator"
+                      layoutId="pet-choice-indicator"
+                      transition={{
+                        duration: reduce ? 0 : 0.38,
+                        ease: easeOut,
+                      }}
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+            <p className="pet-interaction-hint" role="status">
+              {habitat.error !== null
+                ? `${roster[habitat.error].name}’s scene couldn’t load. Choose them again to retry.`
+                : loading
+                  ? `Getting ${roster[habitat.requested].name}’s habitat ready…`
+                  : petMessage?.pet === companion.id && petMessage.text
+                    ? petMessage.text
+                    : `Tap ${companion.name} for ${abilityNames[companion.id]} · Drag to move`}
+            </p>
+          </div>
+        </div>
       </section>
+      {children}
+      <DeskSpiritGuide
+        onChoose={(index) => {
+          setShowAvengers(false);
+          choose(index);
+        }}
+      />
       <AvengersLineup
         active={companion.id}
         onChoose={(index) => {

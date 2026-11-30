@@ -3,22 +3,15 @@
 }
 #settings {
   min-height: 100vh;
+  max-width: 760px;
+  margin: auto;
 }
 #settings .panel-header {
-  padding: 17px 20px 15px;
-}
-#settings .ember-portrait {
-  width: 40px;
-  height: 40px;
-}
-#settings .ember-portrait::after {
-  width: 40px;
-  height: 44px;
-  background-size: 60px 60px;
-  background-position: -10px -4px;
+  padding: 18px 20px;
+  min-height: 90px;
 }
 #settings .panel-brand h1 {
-  font-size: 24px;
+  font-size: 30px;
 }
 #settings .panel-tabs {
   padding: 8px 20px;
@@ -37,15 +30,16 @@
   animation: pane-enter 300ms var(--ease-out) both;
 }
 .settings-group {
-  padding: 12px 14px 2px;
+  padding: 14px 15px 3px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: linear-gradient(#131313, var(--surface) 65%);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--raised), var(--surface) 65%);
   box-shadow: inset 0 1px #ffffff0b;
 }
 .settings-group h2 {
   margin: 0 0 4px;
-  font: 600 17px/1.2 var(--pixel-font);
+  font: 600 20px/1.2 var(--pixel-font);
+  color: #d9f4ed;
 }
 .water-preview-button {
   margin: 7px 0 9px;
@@ -69,7 +63,7 @@
 .setting-description small,
 .settings-note {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .settings-note {
@@ -77,9 +71,9 @@
 }
 .setting-select {
   max-width: 135px;
-  min-height: 28px;
+  min-height: 32px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 7px;
   padding-inline: 5px;
   background: var(--raised);
   color: var(--ink);
@@ -119,7 +113,7 @@
 }
 #settings .setting-switch:checked {
   border-color: var(--peach);
-  background: var(--raised);
+  background: #23483f;
 }
 .setting-switch:checked::after {
   background: var(--peach);
@@ -150,4 +144,15 @@
   .setting-switch::after {
     transition: none;
   }
+}
+
+#settings .outgoing-habitat {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+#settings .panel-brand {
+  position: relative;
+  z-index: 1;
 }

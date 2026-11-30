@@ -66,6 +66,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   const pet = document.createElement('button');
   pet.className = 'pet';
   pet.type = 'button';
+  pet.disabled = true;
   pet.setAttribute('aria-expanded', 'false');
   pet.setAttribute('aria-controls', 'ember-pocket');
   pet.setAttribute('aria-haspopup', 'dialog');
@@ -732,6 +733,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
             : 'focus';
     void changePocket(!companionOpen, tab, view);
   });
+  pet.disabled = false;
   toggle.addEventListener('click', () => {
     engine.toggleTimer(Date.now());
     render();

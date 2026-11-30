@@ -322,8 +322,7 @@ h2 {
 }
 .sc-artwork {
   position: relative;
-  background: radial-gradient(circle, #74361f25 1px, transparent 1px)
-    var(--raised) 0 0 / 16px 16px;
+  background: var(--raised);
 }
 .sc-artwork canvas {
   position: absolute;

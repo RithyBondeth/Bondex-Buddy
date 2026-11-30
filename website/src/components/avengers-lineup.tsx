@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { CardPet, useCardPreview } from './card-pet';
 import { motion } from 'motion/react';
 import { useCalmMotion } from './motion-preferences';
 import { easeOut } from '@/lib/motion';
@@ -15,6 +16,7 @@ export function AvengersLineup({
 }) {
   const calm = useCalmMotion();
 
+  const preview = useCardPreview();
   return (
     <section
       className="field-section avengers-lineup"
@@ -46,13 +48,14 @@ export function AvengersLineup({
           >
             <a
               className="lineup-panel"
+              {...preview.events(hero.id)}
               data-pocket-theme={hero.id}
               href="#habitat-preview"
               aria-current={hero.id === active ? true : undefined}
               aria-label={`Preview ${hero.name} in the ${hero.habitat.label} habitat`}
               onClick={() => onChoose(index)}
             >
-              <span className="lineup-frame" aria-hidden="true">
+              <div className="lineup-frame" aria-hidden="true">
                 <Image
                   className="lineup-scene"
                   src={hero.habitat.image}
@@ -66,15 +69,12 @@ export function AvengersLineup({
                 />
                 <span className="lineup-aura" />
                 <span className="lineup-orbit" />
-                <Image
+                <CardPet
                   className="lineup-sprite"
-                  src={hero.image}
-                  alt=""
-                  width={128}
-                  height={128}
-                  unoptimized
+                  pet={hero}
+                  active={preview.active === hero.id}
                 />
-              </span>
+              </div>
               <span className="lineup-caption">
                 <strong>{hero.name}</strong>
                 <small>{abilityNames[hero.id]}</small>

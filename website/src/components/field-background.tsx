@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import { fieldSize, makeAsciiRibbon, paintAsciiWake } from './ascii-pointer';
+import { fieldSize, paintAsciiWake } from './ascii-pointer';
 import { useCalmMotion } from './motion-preferences';
 
 const radius = fieldSize / 2;
@@ -23,39 +23,6 @@ type Wake = {
 export function FieldBackground({ children }: { children: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
   const calm = useCalmMotion();
-
-  useEffect(() => {
-    const root = page.current;
-    if (!root) return;
-    const tiles = new Map<string, string>();
-    const surfaces = root.querySelectorAll<HTMLElement>(
-      '.site-header, main > section, .field-footer',
-    );
-    for (const surface of surfaces) {
-      const style = getComputedStyle(surface);
-      const ink = style.getPropertyValue('--field-ascii-base');
-      const accent = style.getPropertyValue('--field-ascii-edge');
-      const key = ink + accent;
-      let tile = tiles.get(key);
-      if (!tile) {
-        tile = makeAsciiRibbon(ink, accent);
-        tiles.set(key, tile);
-      }
-      surface.style.setProperty('--field-ascii-texture', tile);
-      const top = surface.getBoundingClientRect().top + window.scrollY;
-      surface.style.setProperty('--field-ascii-offset', `${-top}px`);
-    }
-
-    const align = () => {
-      for (const surface of surfaces) {
-        const top = surface.getBoundingClientRect().top + window.scrollY;
-        surface.style.setProperty('--field-ascii-offset', `${-top}px`);
-      }
-    };
-    const resize = new ResizeObserver(align);
-    resize.observe(root);
-    return () => resize.disconnect();
-  }, []);
 
   useEffect(() => {
     const root = page.current;

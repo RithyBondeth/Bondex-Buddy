@@ -73,7 +73,7 @@ export function createCompanionPocket(
   focus.setAttribute('role', 'tabpanel');
   focus.setAttribute('aria-labelledby', 'focus-tab');
   const timerView = element('div', 'focus-timer');
-  const timerCard = element('div', 'focus-card');
+  const timerCard = element('div', 'focus-card habitat-strip');
   const clock = element('div', 'focus-clock', '25:00');
   const abilityButton = button('', 'pocket-ability');
   const playMark = element('span', '', '▶');

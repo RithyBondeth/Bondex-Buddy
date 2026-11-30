@@ -1,33 +1,14 @@
 import Image from 'next/image';
+import { FieldBackground } from '@/components/field-background';
 import { CompanionHero } from '@/components/companion-hero';
 import { FocusPlayground } from '@/components/focus-playground';
-import { FieldBackground } from '@/components/field-background';
 import { MotionToggle } from '@/components/motion-preferences';
 import { Reveal } from '@/components/ui/reveal';
 import { PocketGuide } from '@/components/pocket-guide';
-import { companions, repository } from '@/lib/companions';
-import brandLogo from './brand-logo.png';
+import { repository } from '@/lib/companions';
 import blueJellyIcon from './icon.png';
 import './field-guide.css';
 
-const habits = {
-  'blue-jelly': [
-    'A little drift',
-    'Blue Jelly drifts through its tidepool. Tap it to send a bloom of bubbles upward.',
-  ],
-  ember: [
-    'A fox on the move',
-    'Ember pads across the desktop, picks up speed, and braces its paws to climb. Click the fox to open its pocket.',
-  ],
-  moon: [
-    'A softer footfall',
-    'Moon takes low, measured steps. In the habitat, click the cat to trace a constellation and send a comet across it.',
-  ],
-  moss: [
-    'A little spring',
-    'Moss gathers its hind legs before each hop. Its signature bloom sends butterflies up through a patch of wildflowers.',
-  ],
-} as const;
 const questions = [
   [
     'How do I choose a companion?',
@@ -53,7 +34,14 @@ function Brand() {
       href="#main-content"
       aria-label="Bondex Buddy home"
     >
-      <Image src={brandLogo} alt="" unoptimized />
+      <Image
+        src="/pets/blue-jelly.png"
+        alt=""
+        width={40}
+        height={40}
+        unoptimized
+      />
+      <span>Bondex Buddy</span>
     </a>
   );
 }
@@ -67,108 +55,59 @@ export default function Home() {
       <header className="site-header">
         <Brand />
         <nav aria-label="Main navigation">
-          <a href="#avengers">Avengers</a>
-          <a href="#desktop-tools">Pocket tools</a>
-          <a href="#companions">Companions</a>
+          <div className="field-nav-links">
+            <a href="#companions">Companions</a>
+            <a href="#desktop-tools">Pocket tools</a>
+            <a href="#avengers">Avengers</a>
+          </div>
           <MotionToggle />
           <a className="button button-small" href="#get-the-app">
-            Get the app ↗
+            Get the app
           </a>
         </nav>
       </header>
       <main id="main-content">
-        <CompanionHero />
-        <section
-          className="field-section toolkit"
-          id="desktop-tools"
-          aria-labelledby="toolkit-title"
-        >
-          <Reveal>
-            <p className="field-label">The pocket</p>
-            <h2 id="toolkit-title">
-              Small window.
-              <br />
-              <em>Useful things.</em>
-            </h2>
-            <p>
-              Click your desktop pet or press Enter while it has focus. Four
-              tabs keep everyday tools within reach. Explore each one here.
-            </p>
-          </Reveal>
-          <PocketGuide />
-        </section>
-        <section
-          className="field-section focus-lab"
-          id="how-it-works"
-          aria-labelledby="focus-title"
-        >
-          <Reveal>
-            <p className="field-label">Interactive timer</p>
-            <h2 id="focus-title">
-              Find your <em>focus.</em>
-            </h2>
-            <p>
-              Try the timer here. Ember settles into work for a focus session
-              and changes pose for a break. In the desktop app, you can attach
-              the session to a task and keep a count of completed rounds.
-            </p>
-          </Reveal>
-          <Reveal>
-            <FocusPlayground />
-          </Reveal>
-        </section>
-        <section
-          className="field-section bestiary"
-          id="companions"
-          aria-labelledby="pets-title"
-        >
-          <Reveal>
-            <p className="field-label">Companion field guide</p>
-            <h2 id="pets-title">
-              Meet the <em>desk spirits.</em>
-            </h2>
-            <p>
-              Watch your companion roam the screen edge. Each has its own way of
-              moving, a habitat, and pocket colors.
-            </p>
-          </Reveal>
-          <div className="specimen-grid">
-            {companions.map((pet, i) => (
-              <Reveal key={pet.id} delay={i * 0.06}>
-                <article className={'specimen specimen-' + pet.id}>
-                  <div className="specimen-scene">
-                    <Image
-                      src={pet.habitat.image}
-                      alt=""
-                      fill
-                      sizes="(max-width:700px) 90vw, (max-width:1060px) 44vw, 22vw"
-                    />
-                    <Image
-                      className="specimen-pet"
-                      src={pet.image}
-                      alt=""
-                      width={110}
-                      height={110}
-                      unoptimized
-                    />
-                  </div>
-                  <div>
-                    <small>
-                      {pet.name} / {habits[pet.id][0]}
-                    </small>
-                    <h3>{pet.species.replace(/^The /, '')}</h3>
-                    <p>{habits[pet.id][1]}</p>
-                  </div>
-                </article>
-              </Reveal>
-            ))}
-          </div>
-          <p className="roster-note">
-            Prefer a superhero? The Avengers roster adds seven companions, from
-            Spider-Man’s web swing to Thor’s thunder call.{' '}
-            <a href="#avengers">Meet the team ↑</a>
-          </p>
-        </section>
+        <CompanionHero>
+          <section
+            className="field-section toolkit"
+            id="desktop-tools"
+            aria-labelledby="toolkit-title"
+          >
+            <Reveal>
+              <p className="field-label">The pocket</p>
+              <h2 id="toolkit-title">
+                Small window.
+                <br />
+                <em>Useful things.</em>
+              </h2>
+              <p>
+                Click your desktop pet or press Enter while it has focus. Four
+                tabs keep everyday tools within reach. Explore each one here.
+              </p>
+            </Reveal>
+            <PocketGuide />
+          </section>
+          <section
+            className="field-section focus-lab"
+            id="how-it-works"
+            aria-labelledby="focus-title"
+          >
+            <Reveal>
+              <p className="field-label">Interactive timer</p>
+              <h2 id="focus-title">
+                Find your <em>focus.</em>
+              </h2>
+              <p>
+                Try the timer here. Ember settles into work for a focus session
+                and changes pose for a break. In the desktop app, you can attach
+                the session to a task and keep a count of completed rounds.
+              </p>
+            </Reveal>
+            <Reveal>
+              <FocusPlayground />
+            </Reveal>
+          </section>
+        </CompanionHero>
         <section
           className="field-section field-faq"
           aria-labelledby="guide-title"
@@ -213,13 +152,13 @@ export default function Home() {
             </p>
             <div className="field-release-actions">
               <a className="button button-primary" href={repository}>
-                View on GitHub ↗
+                View on GitHub
               </a>
               <a
                 className="text-link"
                 href={repository + '/tree/develop#start-developing'}
               >
-                Build from source →
+                Build from source
               </a>
             </div>
           </div>
@@ -229,8 +168,8 @@ export default function Home() {
         <Brand />
         <div>
           <a href={repository + '/blob/develop/PRIVACY.md'}>Privacy</a>
-          <a href={repository}>GitHub ↗</a>
-          <a href="#main-content">Back to top ↑</a>
+          <a href={repository}>GitHub</a>
+          <a href="#main-content">Back to top</a>
         </div>
       </footer>
     </FieldBackground>
