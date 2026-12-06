@@ -6,6 +6,7 @@ import {
   freshProgress,
 } from './progress';
 import { SpiritEngine, FOCUS_MS } from './spirit';
+import { localDay, recordFocusDay } from './focus-day';
 import { creditTask, dueReminders } from './tasks';
 import { openProgressStore } from '../platform/progress-store';
 
@@ -41,15 +42,11 @@ it('round-trips progress, equipment, and preferences and strips unrelated fields
     activity: 'must not persist',
   };
   expect(decodeProgress(JSON.stringify(data))).toEqual({
-    version: 2,
+    ...freshProgress(),
     companion: 'iron-man',
-    outfit: 'none',
-    ghost: false,
     completedFocusSessions: 3,
     decor: 'lantern',
     lighting: 'day',
-    tasks: [],
-    waterMinutes: 0,
   });
 });
 it('defaults to Ember for older saves and unrecognized companions', () => {
@@ -106,7 +103,7 @@ it('loads old saves without tasks and preserves saved tasks and earned sessions'
 it('rejects corrupt/future data and clears locked equipment without losing progress', () => {
   expect(() => decodeProgress('{')).toThrow();
   expect(() =>
-    decodeProgress(JSON.stringify({ ...freshProgress(), version: 3 })),
+    decodeProgress(JSON.stringify({ ...freshProgress(), version: 4 })),
   ).toThrow();
   expect(() =>
     decodeProgress(
@@ -117,6 +114,70 @@ it('rejects corrupt/future data and clears locked equipment without losing progr
     decodeProgress(JSON.stringify({ ...freshProgress(), decor: 'lantern' }))
       .decor,
   ).toBe('none');
+});
+
+it('restores an active task and records its completion on the deadline’s local day', () => {
+  const task = {
+    id: 'a'.repeat(24),
+    title: 'Review',
+    done: false,
+    sessions: 0,
+    remindAt: null,
+  };
+  const deadline = new Date(2026, 11, 6, 23, 59).getTime();
+  const recoveredAt = deadline + 120_000;
+  const saved = decodeProgress(
+    JSON.stringify({
+      ...freshProgress(),
+      roaming: false,
+      tasks: [task],
+      focusPreset: { focusMinutes: 15, breakMinutes: 3 },
+      activeFocus: {
+        timer: {
+          phase: 'Focus',
+          preset: { focusMinutes: 15, breakMinutes: 3 },
+          timing: { status: 'running', deadline },
+        },
+        taskId: task.id,
+      },
+    }),
+  );
+  const engine = new SpiritEngine(recoveredAt, saved.activeFocus?.timer);
+  const snapshot = engine.read(recoveredAt);
+  expect(saved.roaming).toBe(false);
+  expect(saved.activeFocus?.taskId).toBe(task.id);
+  expect(snapshot).toMatchObject({
+    completedFocusSessions: 1,
+    lastFocusCompletedAt: deadline,
+    timer: { phase: 'Break', remainingMs: 60_000 },
+  });
+  const day = recordFocusDay(
+    null,
+    snapshot.lastFocusCompletedAt!,
+    saved.tasks,
+    task.id,
+  );
+  expect(day).toEqual({ day: 20261206, total: 1, byTask: { [task.id]: 1 } });
+  expect(localDay(recoveredAt)).toBe(20261207);
+  const reopened = new SpiritEngine(recoveredAt, engine.checkpoint());
+  expect(reopened.read(recoveredAt + 60_000).completedFocusSessions).toBe(0);
+});
+
+it('keeps removed tasks in the daily total and starts a new count the next day', () => {
+  const afternoon = new Date(2026, 11, 6, 14).getTime();
+  const nextDay = new Date(2026, 11, 7, 1).getTime();
+  const previous = {
+    day: localDay(afternoon),
+    total: 3,
+    byTask: { ['a'.repeat(24)]: 2 },
+  };
+  const sameDay = recordFocusDay(previous, afternoon, [], null);
+  expect(sameDay).toEqual({ day: previous.day, total: 4, byTask: {} });
+  expect(recordFocusDay(sameDay, nextDay, [], null)).toEqual({
+    day: localDay(nextDay),
+    total: 1,
+    byTask: {},
+  });
 });
 it('never overwrites a save that could not be decoded', async () => {
   let raw = '{"version":99}';

@@ -31,7 +31,7 @@ Implementation and automated checks are in place. Phase 1 acceptance remains ope
 - [x] Deterministic Idle, Working, Sleeping, TeaBreak, and Happy states.
 - [x] Guard running focus sessions against interaction overrides.
 - [x] Hover/keyboard controls and a 25-minute focus / 5-minute break timer.
-- [x] Pause/resume/reset semantics and focused fake-clock tests.
+- [x] Pause, resume, reset, configurable presets, and active-session recovery.
 - [x] Provisional mood poses with matching hit-mask updates.
 - [ ] Native activity/hover/timer acceptance checks on macOS and Windows.
 
@@ -78,6 +78,7 @@ Phase 4 storage, wardrobe, and opt-in login implementations are merged into deve
 - [x] Opt-in local text history, search, pins, copy, pause, remove, and clear.
 - [x] Codex and Claude Code lifecycle adapters, additive setup, and disconnect controls.
 - [x] Working, waiting, response-ready, error, and stale status with Ember cues.
+- [x] Today view with completed focus sessions by task.
 - [ ] Native end-to-end agent trust/event acceptance and clipboard checks on both platforms.
 
 See [tool behavior and setup](architecture/buddy-tools.md) for storage, integration, and privacy details.
@@ -93,7 +94,8 @@ See [tool behavior and setup](architecture/buddy-tools.md) for storage, integrat
 - [ ] Native duplicate-launch and hidden-session restoration acceptance.
 - [x] Generate dependency/license-text inventory and asset provenance, with CI freshness checks.
 - [x] Bundle notices and stage a standalone copy with unsigned QA artifacts.
-- [ ] Curate the 15 remaining license-evidence entries and complete distribution notice review.
+- [x] Curate license evidence for all inventoried dependencies.
+- [ ] Complete distribution notice review.
 - [ ] Select the project license before distribution.
 
 Desktop polish and motion are merged; the current local follow-up is described in [release notice verification](verification/release-notices.md). Production art, native acceptance, profiling, and signed distribution are still open.

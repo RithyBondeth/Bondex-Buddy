@@ -451,6 +451,9 @@ h2 {
 .ritual-tabs button:focus-visible {
   outline-offset: -2px;
 }
+.ritual-tabs button:disabled {
+  opacity: 0.55;
+}
 .ritual-thought-body {
   padding: 10px 12px 12px;
 }
@@ -490,6 +493,36 @@ h2 {
 }
 .reset-timer:hover {
   background: #49342a;
+}
+.demo-presets {
+  margin-top: 10px;
+  color: var(--foreground);
+  font-size: 12px;
+}
+.demo-presets summary {
+  cursor: pointer;
+}
+.demo-presets label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+.demo-presets input,
+.demo-presets select {
+  min-height: 30px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.demo-presets input {
+  width: 58px;
+}
+.demo-presets button,
+.demo-presets p {
+  margin-top: 8px;
 }
 .ritual-art {
   width: 112px;

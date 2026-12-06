@@ -35,9 +35,17 @@ pub enum HabitatChange {
     Lighting(Lighting),
     Ghost(bool),
     Roaming(bool),
+    FocusPreset(FocusPreset),
     Sound(bool),
     WaterMinutes(u8),
     WaterPreview(bool),
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FocusPreset {
+    focus_minutes: u8,
+    break_minutes: u8,
 }
 
 #[derive(Clone, Deserialize, Serialize)]

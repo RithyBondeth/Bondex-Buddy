@@ -29,7 +29,11 @@ npm start
 
 This folder is an independent npm package in the existing Git repository, with its own lockfile and configuration. Install its dependencies separately from the desktop app. Run desktop commands from the repository root.
 
-For a future Next.js hosting project, select this repository and set its root directory to `website`, install command to `npm ci`, and build command to `npm run build`. No hosting project or deployment has been created. No environment variables are required by the scaffold.
+For Next.js hosting, select this repository and set its root directory to `website`, install command to `npm ci`, and build command to `npm run build`. The default release section links to GitHub releases and source instructions. Set any of these optional environment variables at build time when its public HTTPS installer is ready.
+
+- `BONDEX_MACOS_ARM64_DOWNLOAD_URL` for macOS on Apple Silicon.
+- `BONDEX_MACOS_INTEL_DOWNLOAD_URL` for macOS on Intel.
+- `BONDEX_WINDOWS_DOWNLOAD_URL` for Windows.
 
 See the [Next.js documentation](https://nextjs.org/docs/app/getting-started) for framework conventions.
 
@@ -38,7 +42,7 @@ See the [Next.js documentation](https://nextjs.org/docs/app/getting-started) for
 - `src/components/ui/split-canvas.tsx`: reusable client component with a Three.js shader. Each item gets a full-height section; scrolling transitions between the local transparent images with feathered pixel rows.
 - `src/components/ui/grid-pulse.tsx`: pointer-reactive canvas grid with an eased multicolor spotlight, faint background pulses, text avoidance, and offscreen and reduced-motion support.
 - `src/components/companion-hero.tsx` and `companion-hero.css`: a framed pixel habitat with selectable desk spirits and Avengers, scene transitions, and compact selection controls. Hero styles are kept beside the component.
-- `src/components/focus-playground.tsx`: interactive focus/break/rest preview with start, pause, resume, and reset. Countdown uses a wall-clock deadline so background throttling does not lose elapsed time.
+- `src/components/focus-playground.tsx`: interactive focus/break/rest preview with start, pause, resume, reset, and custom presets. A wall-clock deadline handles background throttling, and browser storage remembers timer durations and the companion selected in the hero.
 - `src/components/motion-preferences.tsx`: shared motion preference, honoring both the OS setting and the page’s pause button.
 - `src/components/ui/living-pet.tsx`: keyboard/touch-accessible pet preview with a 30 fps capped pixel Canvas, opacity-based pointer hit testing, a delayed hover greeting, and finite head-pat reactions. Breathing and blinking stop offscreen, in hidden tabs, or when motion is paused/reduced. The original PNG remains the loading/error/JavaScript-disabled fallback.
 - `src/lib/pet-animation.ts`: pure breathing, blink, and personality reaction timelines, covered by `npm test`.
@@ -53,7 +57,7 @@ See the [Next.js documentation](https://nextjs.org/docs/app/getting-started) for
 
 The split-canvas shader renders only on scroll, resize, or relevant preference changes. Images remain visible if JavaScript or WebGL is unavailable, an image fails to load, or the GPU context is lost. Reduced motion switches to a crossfade and disables smooth anchor scrolling. GPU resources and listeners are disposed on unmount.
 
-Artwork in `public/pets/` is copied from the existing project assets. See `public/pets/NOTICE.md` for provenance. No public download is advertised while distribution is pending.
+Artwork in `public/pets/` is copied from the existing project assets. See `public/pets/NOTICE.md` for provenance.
 
 The hero uses the existing Ember artwork and the Moon cat / Moss bunny concepts. Cat and bunny selection is a website preview, and both are marked in development. DM Sans and Pixelify Sans are self-hosted through their Fontsource packages, which include their SIL Open Font License texts.
 

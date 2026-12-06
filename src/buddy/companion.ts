@@ -4,6 +4,7 @@ import { button, element, errorMessage } from './dom';
 import { icon } from './icons';
 import type { AgentSession, AgentSnapshot } from './model';
 import type { FocusTask } from '../engine/tasks';
+import type { FocusDay } from '../engine/focus-day';
 import type { TimerPhase } from '../engine/spirit';
 import type { WaterAction } from '../engine/water';
 import { companionNames, type CompanionId } from '../engine/companions';
@@ -96,6 +97,30 @@ export function createCompanionPocket(
   tasksButton.setAttribute('aria-controls', 'pocket-tasks');
   tasksButton.addEventListener('click', () => showTasks(true));
   const tasks = tasksView(controls.tasks, () => showTasks(false));
+  const todayButton = button('Today', 'focus-tasks-button');
+  const today = element('div', 'pocket-today');
+  today.id = 'pocket-today';
+  today.hidden = true;
+  todayButton.setAttribute('aria-controls', today.id);
+  const todayHeading = element('div', 'task-heading');
+  const todayTitle = element('h2', '', 'Today');
+  const todayBack = button('‹ Timer', 'task-button');
+  todayHeading.append(todayTitle, todayBack);
+  const todayTotal = element('p', 'task-empty');
+  const todayList = element('ul', 'today-list');
+  todayList.setAttribute('aria-label', 'Focus sessions by task');
+  today.append(todayHeading, todayTotal, todayList);
+  todayButton.addEventListener('click', () => {
+    showFocusPage('today');
+    todayBack.focus({ preventScroll: true });
+  });
+  todayBack.addEventListener('click', () => {
+    showFocusPage('timer');
+    todayButton.focus({ preventScroll: true });
+  });
+  const saveWarning = element('p', 'focus-save-warning');
+  saveWarning.setAttribute('role', 'status');
+  saveWarning.hidden = true;
   const water = element('div', 'water-visit');
   water.hidden = true;
   const waterHeading = element('div', 'water-visit-heading');
@@ -113,8 +138,8 @@ export function createCompanionPocket(
   waterActions.append(drank, snooze, skip);
   water.append(waterHeading, waterActions);
   timerCard.append(readout, clockRow, track);
-  timerView.append(timerCard, focusActions);
-  focus.append(timerView, tasks.section, water);
+  timerView.append(timerCard, focusActions, saveWarning);
+  focus.append(timerView, tasks.section, today, water);
   const body = element('div', 'pocket-body');
   const sections = {
     focus,
@@ -125,28 +150,37 @@ export function createCompanionPocket(
   body.append(...Object.values(sections));
   sheet.append(bar, body);
   body.prepend(notice);
-  focusActions.append(controls.toggle, controls.reset, tasksButton);
+  focusActions.append(
+    controls.toggle,
+    controls.reset,
+    tasksButton,
+    todayButton,
+  );
   const buttons = new Map<PocketTab, HTMLButtonElement>();
   let active: PocketTab = 'focus';
   let opened = false;
   let loading = false;
   let disposed = false;
   let agentSnapshot: AgentSnapshot | null | undefined;
+  let displayedDay: FocusDay | null | undefined;
+  let displayedTasks: FocusTask[] | undefined;
+
+  function showFocusPage(page: 'timer' | 'tasks' | 'today' | 'water') {
+    timerView.hidden = page !== 'timer';
+    tasks.section.hidden = page !== 'tasks';
+    today.hidden = page !== 'today';
+    water.hidden = page !== 'water';
+    body.scrollTop = 0;
+  }
 
   function showTasks(show: boolean, showDue = false) {
-    water.hidden = true;
-    timerView.hidden = show;
-    tasks.section.hidden = !show;
-    body.scrollTop = 0;
+    showFocusPage(show ? 'tasks' : 'timer');
     if (show) tasks.focus(showDue);
     else tasksButton.focus({ preventScroll: true });
   }
 
   function showWater() {
-    timerView.hidden = true;
-    tasks.section.hidden = true;
-    water.hidden = false;
-    body.scrollTop = 0;
+    showFocusPage('water');
     drank.focus({ preventScroll: true });
   }
 
@@ -266,10 +300,7 @@ export function createCompanionPocket(
     setOpen(value: boolean, tab: PocketTab = active, view?: PocketView) {
       opened = value;
       sheet.inert = !value;
-      if (!value && !water.hidden) {
-        water.hidden = true;
-        timerView.hidden = false;
-      }
+      if (!value && !water.hidden) showFocusPage('timer');
       if (value) {
         select(tab);
         requestAnimationFrame(() => {
@@ -307,9 +338,48 @@ export function createCompanionPocket(
       ready: boolean,
       locked: boolean,
       due: FocusTask[],
+      minutes: number,
     ) {
-      tasks.update(items, active, ready, locked, due);
+      tasks.update(items, active, ready, locked, due, minutes);
       tasksButton.classList.toggle('has-reminder', due.length > 0);
+    },
+    setSaveProblem(failed: boolean, readOnly: boolean) {
+      const message = failed
+        ? readOnly
+          ? 'Saved progress could not be loaded. This session is temporary.'
+          : 'Progress could not be saved. Retrying…'
+        : '';
+      if (saveWarning.textContent !== message)
+        saveWarning.textContent = message;
+      saveWarning.hidden = !failed;
+    },
+    setToday(history: FocusDay | null, items: FocusTask[], day: number) {
+      const current = history?.day === day ? history : null;
+      if (displayedDay === current && displayedTasks === items) return;
+      displayedDay = current;
+      displayedTasks = items;
+      const total = current?.total ?? 0;
+      todayTotal.textContent = total
+        ? `${total} completed focus ${total === 1 ? 'session' : 'sessions'}`
+        : 'No focus sessions completed today.';
+      const rows: HTMLLIElement[] = [];
+      let other = total;
+      const row = (label: string, count: number) => {
+        const item = element('li');
+        item.append(
+          element('span', '', label),
+          element('strong', '', String(count)),
+        );
+        rows.push(item);
+      };
+      for (const { id, title } of items) {
+        const count = current?.byTask[id] ?? 0;
+        if (count) row(title, count);
+        other -= count;
+      }
+      if (other) row('Other sessions', other);
+      todayList.replaceChildren(...rows);
+      todayList.hidden = rows.length === 0;
     },
     setAgents(snapshot: AgentSnapshot | null) {
       agentSnapshot = snapshot;

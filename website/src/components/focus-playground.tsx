@@ -1,10 +1,19 @@
 'use client';
 
 import { LivingPet } from '@/components/ui/living-pet';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useCalmMotion } from '@/components/motion-preferences';
 import { easeOut } from '@/lib/motion';
+import { readPreference, writePreference } from '@/lib/local-preferences';
+import {
+  BREAK_MINUTES_MAX,
+  DEFAULT_FOCUS_PRESET,
+  FOCUS_MINUTES_MAX,
+  FOCUS_PRESETS,
+  isFocusPreset,
+  type FocusPreset,
+} from '../../shared/focus-presets';
 
 const modes = [
   {
@@ -12,23 +21,26 @@ const modes = [
     title: 'Shall we focus?',
     label: 'Focus',
     image: '/pets/working.png',
-    duration: 25 * 60,
   },
   {
     id: 'break',
     title: 'Time for a break?',
     label: 'Break',
     image: '/pets/tea-break.png',
-    duration: 5 * 60,
   },
   {
     id: 'rest',
     title: 'A little quiet time.',
     label: 'Rest',
     image: '/pets/sleeping.png',
-    duration: 0,
   },
 ] as const;
+
+const focusPreference = 'bondex-buddy.preview.focus-preset.v1';
+type Timer =
+  | { status: 'ready' | 'complete' }
+  | { status: 'running'; deadline: number }
+  | { status: 'paused'; remainingMs: number };
 
 export function FocusPlayground() {
   const [mode, setMode] = useState(0);
@@ -36,37 +48,83 @@ export function FocusPlayground() {
     mode: string;
     text: string;
   } | null>(null);
-  const [remaining, setRemaining] = useState<number>(modes[0].duration);
-  const [running, setRunning] = useState(false);
-  const [completed, setCompleted] = useState(false);
-  const deadline = useRef(0);
+  const [preset, setPreset] = useState(DEFAULT_FOCUS_PRESET);
+  const [timer, setTimer] = useState<Timer>({ status: 'ready' });
+  const [now, setNow] = useState(0);
   const reduce = useCalmMotion();
   const current = modes[mode];
+  const durationMs =
+    (current.id === 'focus' ? preset.focusMinutes : preset.breakMinutes) *
+    60_000;
+  const running = timer.status === 'running';
+  const paused = timer.status === 'paused';
+  const remaining = Math.ceil(
+    (timer.status === 'running'
+      ? Math.max(0, timer.deadline - now)
+      : timer.status === 'paused'
+        ? timer.remainingMs
+        : timer.status === 'complete'
+          ? 0
+          : durationMs) / 1000,
+  );
+  const presetName =
+    FOCUS_PRESETS.find(
+      ({ focusMinutes, breakMinutes }) =>
+        focusMinutes === preset.focusMinutes &&
+        breakMinutes === preset.breakMinutes,
+    )?.label ?? 'custom';
 
   useEffect(() => {
-    if (!running) return;
-    deadline.current = Date.now() + remaining * 1000;
-    const tick = () => {
-      const left = Math.max(
-        0,
-        Math.ceil((deadline.current - Date.now()) / 1000),
+    try {
+      const saved: unknown = JSON.parse(
+        readPreference(focusPreference) ?? 'null',
       );
-      setRemaining(left);
-      if (left === 0) {
-        setRunning(false);
-        setCompleted(true);
-      }
-    };
-    const timer = window.setInterval(tick, 250);
-    return () => clearInterval(timer);
-    // Remaining time is captured when a run starts, not on every tick.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
+      if (isFocusPreset(saved)) startTransition(() => setPreset(saved));
+    } catch {
+      // Use the default when an older preference is unreadable.
+    }
+  }, []);
 
-  const reset = () => {
-    setRunning(false);
-    setRemaining(current.duration);
-    setCompleted(false);
+  useEffect(() => {
+    if (timer.status !== 'running') return;
+    const tick = () => {
+      const time = Date.now();
+      if (time >= timer.deadline)
+        setTimer((latest) =>
+          latest === timer ? { status: 'complete' } : latest,
+        );
+      else setNow(time);
+    };
+    const interval = window.setInterval(tick, 250);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [timer]);
+
+  const updatePreset = ({ focusMinutes, breakMinutes }: FocusPreset) => {
+    const next = { focusMinutes, breakMinutes };
+    setPreset(next);
+    writePreference(focusPreference, JSON.stringify(next));
+  };
+  const toggleTimer = () => {
+    const time = Date.now();
+    if (timer.status === 'running') {
+      const remainingMs = timer.deadline - time;
+      setTimer(
+        remainingMs > 0
+          ? { status: 'paused', remainingMs }
+          : { status: 'complete' },
+      );
+    } else {
+      setNow(time);
+      setTimer({
+        status: 'running',
+        deadline:
+          time + (timer.status === 'paused' ? timer.remainingMs : durationMs),
+      });
+    }
   };
   return (
     <div className="ritual-playground">
@@ -81,12 +139,12 @@ export function FocusPlayground() {
               key={item.id}
               type="button"
               aria-pressed={mode === i}
+              disabled={mode !== i && (running || paused)}
               onClick={() => {
+                if (mode === i) return;
                 setMode(i);
                 setPetMessage(null);
-                setRunning(false);
-                setRemaining(item.duration);
-                setCompleted(false);
+                setTimer({ status: 'ready' });
               }}
             >
               {mode === i && (
@@ -102,42 +160,117 @@ export function FocusPlayground() {
         </div>
         <div className="ritual-thought-body">
           <p className="ritual-prompt" role="status">
-            {completed
-              ? 'All done. Take a moment for yourself.'
-              : (petMessage?.mode === current.id && petMessage.text) ||
-                current.title}
+            {timer.status === 'complete'
+              ? `${current.label} complete.`
+              : running
+                ? `${current.label} in progress.`
+                : paused
+                  ? `${current.label} paused.`
+                  : (petMessage?.mode === current.id && petMessage.text) ||
+                    current.title}
           </p>
-          {current.duration > 0 ? (
+          {current.id !== 'rest' ? (
             <>
-              <output className="demo-clock" aria-label="Time remaining">
+              <div
+                className="demo-clock"
+                role="timer"
+                aria-live="off"
+                aria-label="Time remaining"
+              >
                 {Math.floor(remaining / 60)
                   .toString()
                   .padStart(2, '0')}
                 <span>:</span>
                 {(remaining % 60).toString().padStart(2, '0')}
-              </output>
+              </div>
               <div className="demo-controls">
                 <button
                   className="button button-primary"
                   type="button"
-                  onClick={() => {
-                    if (remaining === 0) setRemaining(current.duration);
-                    setCompleted(false);
-                    setRunning(!running);
-                  }}
+                  onClick={toggleTimer}
                 >
                   {running
                     ? 'Pause'
-                    : remaining < current.duration && remaining > 0
+                    : paused
                       ? 'Resume'
                       : mode === 0
                         ? 'Start focus'
                         : 'Start break'}
                 </button>
-                <button className="reset-timer" type="button" onClick={reset}>
+                <button
+                  className="reset-timer"
+                  type="button"
+                  onClick={() => setTimer({ status: 'ready' })}
+                >
                   Reset
                 </button>
               </div>
+              <details className="demo-presets">
+                <summary>Timer settings</summary>
+                <label>
+                  Preset
+                  <select
+                    value={presetName}
+                    onChange={(event) => {
+                      const option = FOCUS_PRESETS.find(
+                        ({ label }) => label === event.target.value,
+                      );
+                      if (option) updatePreset(option);
+                    }}
+                  >
+                    {FOCUS_PRESETS.map(
+                      ({ label, focusMinutes, breakMinutes }) => (
+                        <option key={label} value={label}>
+                          {label} · {focusMinutes}/{breakMinutes}
+                        </option>
+                      ),
+                    )}
+                    <option value="custom" disabled>
+                      Custom
+                    </option>
+                  </select>
+                </label>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const fields = new FormData(event.currentTarget);
+                    const next = {
+                      focusMinutes: Number(fields.get('focus')),
+                      breakMinutes: Number(fields.get('break')),
+                    };
+                    if (isFocusPreset(next)) updatePreset(next);
+                  }}
+                >
+                  <label>
+                    Focus minutes
+                    <input
+                      key={preset.focusMinutes}
+                      name="focus"
+                      type="number"
+                      required
+                      min={1}
+                      max={FOCUS_MINUTES_MAX}
+                      defaultValue={preset.focusMinutes}
+                    />
+                  </label>
+                  <label>
+                    Break minutes
+                    <input
+                      key={preset.breakMinutes}
+                      name="break"
+                      type="number"
+                      required
+                      min={1}
+                      max={BREAK_MINUTES_MAX}
+                      defaultValue={preset.breakMinutes}
+                    />
+                  </label>
+                  <button type="submit" className="reset-timer">
+                    Save durations
+                  </button>
+                </form>
+                {(running || paused) && <p>Changes apply to the next timer.</p>}
+              </details>
             </>
           ) : null}
         </div>
@@ -165,7 +298,9 @@ export function FocusPlayground() {
           />
         </motion.div>
       </div>
-      <p className="browser-demo">Browser demo · progress isn’t saved</p>
+      <p className="browser-demo">
+        Timer preferences are saved in this browser.
+      </p>
     </div>
   );
 }

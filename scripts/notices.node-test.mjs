@@ -235,6 +235,14 @@ test('upstream supplements require matching revision, license, URL, and stored b
     'https://raw.githubusercontent.com/example/demo/main/LICENSE';
   writeJson(root, 'third-party/supplements.json', { 'cargo:demo@1.0.0': item });
   assert.throws(() => buildNotices(root, resolutions), /not pinned/);
+  const spdx =
+    'https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text';
+  item.files[0].upstream = spdx + '/MIT.txt';
+  writeJson(root, 'third-party/supplements.json', { 'cargo:demo@1.0.0': item });
+  assert.equal(buildNotices(root, resolutions).inventory.uniqueLicenseFiles, 2);
+  item.files[0].upstream = spdx + '/MPL-2.0.txt';
+  writeJson(root, 'third-party/supplements.json', { 'cargo:demo@1.0.0': item });
+  assert.throws(() => buildNotices(root, resolutions), /not pinned/);
 });
 
 test('explicit build-emitted helpers are included without bundling their tool dependency graph', (t) => {
