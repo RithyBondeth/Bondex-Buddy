@@ -1,4 +1,4 @@
-# Bondex Buddy · Tiny Desk Spirit
+# Bondex Buddy
 
 A quiet, pixel-art desktop companion for macOS and Windows, based on the project plan in `docs/`.
 
@@ -8,7 +8,7 @@ Phases 1–4 and the Ember fox desktop-polish follow-up are merged into `develop
 
 The motion work is merged through [PR #8](https://github.com/RithyBondeth/Bondex-Buddy/pull/8), with macOS and Windows CI passing. Release notices are merged through [PR #9](https://github.com/RithyBondeth/Bondex-Buddy/pull/9), with macOS and Windows CI passing. The single-instance follow-up adds single-instance startup protection and macOS reopen handling. Relaunch requests restore the existing habitat and its in-memory session.
 
-The refreshed notice inventory covers 278 packages and 178 distinct texts, with 15 evidence reviews open. Frontend checks, 33 TypeScript tests, eight notice-tool tests, five Rust tests, and Clippy pass locally. Native restore automation remains inconclusive. See [relaunch verification](docs/verification/relaunch.md) and [roadmap](docs/roadmap.md).
+See the [roadmap](docs/roadmap.md) and [release guide](docs/release.md) for packaging and native acceptance status.
 
 ## Requirements
 
@@ -26,13 +26,13 @@ npm ci
 npm run desktop:dev
 ```
 
-For the Canvas preview in a browser, run `npm run dev`. Open `/motion-review.html` on that server to review all five animations and preview cosmetics without altering saved progress. Native placement, transparency, tray, idle observation, and click-through must be checked in the Tauri app. Use the menu bar/system tray icon to **Show spirit**, **Hide spirit**, **Reset to bottom right**, **Move to next display**, or **Quit Tiny Desk Spirit**. On macOS, click the Bondex Buddy menu bar icon and choose **Settings…** for pet preferences, clipboard capture, agent connections, and launch at login.
+For the Canvas preview in a browser, run `npm run dev`. Open `/motion-review.html` on that server to review all five animations and preview cosmetics without altering saved progress. Native placement, transparency, tray, idle observation, and click-through must be checked in the Tauri app. Use the menu bar/system tray icon to **Show spirit**, **Hide spirit**, **Reset to bottom right**, **Move to next display**, or **Quit Bondex Buddy**. On macOS, click the Bondex Buddy menu bar icon and choose **Settings…** for pet preferences, clipboard capture, agent connections, and launch at login.
 
-Open **Settings → Companion → Desktop companion** to choose Ember, Moon, Moss, or one of the seven Avengers. Each has a themed pocket and a signature ability. Play it from the Focus tab or press **P** with the desktop pet focused. Your choice is saved on this device. Switching companions keeps the current focus session, tasks, and progress.
+Open **Settings → Companion → Desktop companion** to choose Blue Jelly, Ember, Moon, Moss, or one of the seven Avengers. Each has a themed pocket and a signature ability. Play it from the Focus tab or press **P** with the desktop pet focused. Your companion and playful roaming preferences are saved on this device. Switching companions keeps the current focus session, tasks, and progress.
 
-Click Ember or press **Enter** while Ember has keyboard focus to open the thought bubble. The **Focus** tab holds the timer and reset control. Completing a focus session starts a five-minute break, then Ember returns to idle. Reset cancels the current session without recording a completion. Drag Ember or use the arrow keys to move the pet. Browser previews support the timer without simulating OS activity.
+Click your companion or press **Enter** while it has keyboard focus to open the pocket. The **Focus** tab holds the timer and reset control. Choose a preset or enter your own focus and break lengths in **Settings → Companion → Focus timer**. Changes apply to the next session. A completed focus session starts its break automatically. Active and paused timers resume after reopening the app. Reset cancels the current timer.
 
-Open **Tasks** in the Focus tab to add a to-do. Choose **Focus** beside it to start a 25-minute session and see the task next to the timer. Ember counts completed focus sessions per task. Check off work when it’s done, and open **Completed** to restore or remove it. Tasks are saved on this device.
+Open **Tasks** in the Focus tab to add a to-do. Choose **Focus** beside it to attach the next session to that task. **Today** shows the current local day’s completed focus sessions by task. Check off work when it’s done, and open **Completed** to restore or remove it. Tasks and totals are saved on this device.
 
 - Choose **Task** beside a clip to turn its text into a to-do.
 - Choose **Remind** beside a task and set a date and time. When Ember shows the reminder, click the pet to snooze it for 10 minutes or dismiss it.
@@ -64,7 +64,7 @@ The first native build downloads and compiles the Rust dependencies and takes lo
 
 ## Folder structure
 
-The Next.js landing page lives in [`website/`](website/README.md) as a separate npm package in this repository. To start it, run `cd website`, `npm ci`, and `npm run dev`. It showcases Ember with scroll-driven pixel transitions; the desktop app continues to use the root commands above.
+The Next.js landing page lives in [`website/`](website/README.md) as a separate npm package. To start it, run `cd website`, `npm ci`, and `npm run dev`. It includes interactive habitats and a browser timer that remembers your preferred companion and timer preset.
 
 ```text
 assets/                    Runtime assets and preserved source artwork

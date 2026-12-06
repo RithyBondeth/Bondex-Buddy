@@ -134,7 +134,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("failed to build Tiny Desk Spirit");
+        .expect("failed to build Bondex Buddy");
 
     app.run(|handle, event| {
         // LaunchServices reuses the process on macOS and sends Reopen instead.

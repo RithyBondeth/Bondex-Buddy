@@ -25,6 +25,35 @@ describe('focus clock', () => {
     expect(engine.read(610_000).timer?.remainingMs).toBe(FOCUS_MS - 70_000);
   });
 
+  it('restores paused milliseconds and keeps the original preset for the break', () => {
+    const preset = { focusMinutes: 2, breakMinutes: 1 };
+    const engine = new SpiritEngine();
+    engine.toggleTimer(0, preset);
+    engine.toggleTimer(30_005);
+    const reopened = new SpiritEngine(600_000, engine.checkpoint());
+    expect(reopened.read(600_000).timer).toMatchObject({
+      status: 'paused',
+      remainingMs: 89_995,
+      durationMs: 120_000,
+    });
+    reopened.toggleTimer(600_000, { focusMinutes: 50, breakMinutes: 10 });
+    expect(reopened.read(689_995).timer).toMatchObject({
+      phase: 'Break',
+      remainingMs: 60_000,
+    });
+  });
+
+  it('bounds a restored deadline after an offline backward clock adjustment', () => {
+    const engine = new SpiritEngine(2 * FOCUS_MS);
+    engine.toggleTimer(2 * FOCUS_MS);
+    const reopened = new SpiritEngine(FOCUS_MS, engine.checkpoint());
+    reopened.toggleTimer(FOCUS_MS);
+    expect(reopened.read(FOCUS_MS).timer).toMatchObject({
+      status: 'paused',
+      remainingMs: FOCUS_MS,
+    });
+  });
+
   it('does not award a cancelled focus session', () => {
     const engine = new SpiritEngine();
     engine.toggleTimer(0);

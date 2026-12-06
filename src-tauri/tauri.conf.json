@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Tiny Desk Spirit",
+  "productName": "Bondex Buddy",
   "version": "0.1.0",
   "identifier": "com.bondexbuddy.tinydeskspirit",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Tiny Desk Spirit",
+        "title": "Bondex Buddy",
         "width": 220,
         "height": 200,
         "resizable": false,

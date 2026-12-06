@@ -1,6 +1,8 @@
-import { FOCUS_MS, SpiritEngine, formatCountdown } from '../engine/spirit';
+import { SpiritEngine, formatCountdown, timerDuration } from '../engine/spirit';
 import type { Mood } from '../engine/spirit';
 import { awardCompletions, canEquip, canWear } from '../engine/progress';
+import { localDay, recordFocusDay } from '../engine/focus-day';
+import { isFocusPreset } from '../../website/shared/focus-presets';
 import { companionNames, isCompanion } from '../engine/companions';
 import { creditTask, dueReminders, type FocusTask } from '../engine/tasks';
 import { WaterSchedule, isWaterInterval } from '../engine/water';
@@ -56,7 +58,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   const store = await openProgressStore();
   let progress = store.data;
   let saveProblem = store.readOnly;
-  const engine = new SpiritEngine(Date.now());
+  const engine = new SpiritEngine(Date.now(), progress.activeFocus?.timer);
   const waterSchedule = new WaterSchedule();
   waterSchedule.configure(progress.waterMinutes, Date.now());
   const audio = new Ambience();
@@ -97,16 +99,25 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   reset.type = 'button';
   reset.textContent = 'Reset';
   reset.setAttribute('aria-label', 'Reset session without completion');
+  let retrySave: ReturnType<typeof setTimeout> | undefined;
   const persist = async () => {
+    clearTimeout(retrySave);
     reportSettings();
+    let saved = true;
     try {
       await store.save(progress);
-      saveProblem = false;
     } catch {
-      saveProblem = true;
+      saved = false;
     }
-    reportSettings();
-    return !saveProblem;
+    if (!disposed) {
+      saveProblem = !saved;
+      pocket.setSaveProblem(saveProblem, store.readOnly);
+      reportSettings();
+      clearTimeout(retrySave);
+      if (!saved && !store.readOnly)
+        retrySave = setTimeout(() => void persist(), 5000);
+    }
+    return saved;
   };
   const moodLabel = document.createElement('p');
   moodLabel.className = 'mood-label';
@@ -140,7 +151,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
 
   let companionOpen = false;
   let pocketBusy = false;
-  let focusTask: string | null = null;
+  let focusTask = progress.activeFocus?.taskId ?? null;
   let nextReminder: FocusTask | undefined;
   let soundedReminder = '';
   let showWater = false;
@@ -174,7 +185,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
         )
           return false;
         focusTask = id;
-        engine.toggleTimer(now);
+        engine.toggleTimer(now, progress.focusPreset);
         render();
         return true;
       },
@@ -439,18 +450,39 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       if (!initial) enqueue(() => updateHitMask(mask!));
       lastMood = displayMood;
     }
-    if (snapshot.completedFocusSessions > completed) {
-      audio.chime(true);
-      const earned = snapshot.completedFocusSessions - completed;
+    const earned = snapshot.completedFocusSessions - completed;
+    if (earned && snapshot.lastFocusCompletedAt !== null) {
+      if (!initial) audio.chime(true);
       progress = {
         ...awardCompletions(progress, earned),
         tasks: creditTask(progress.tasks, focusTask, earned),
+        focusDay: recordFocusDay(
+          progress.focusDay,
+          snapshot.lastFocusCompletedAt,
+          progress.tasks,
+          focusTask,
+        ),
       };
-      void persist();
     }
     completed = snapshot.completedFocusSessions;
     const timer = snapshot.timer;
     if (timer?.phase !== 'Focus') focusTask = null;
+    const checkpoint = engine.checkpoint();
+    const previousFocus = progress.activeFocus;
+    if (
+      earned ||
+      checkpoint !== (previousFocus?.timer ?? null) ||
+      focusTask !== (previousFocus?.taskId ?? null)
+    ) {
+      progress = {
+        ...progress,
+        activeFocus: checkpoint
+          ? { timer: checkpoint, taskId: focusTask }
+          : null,
+      };
+      // Save the timer transition and its completion credit together.
+      void persist();
+    }
     const task = progress.tasks.find((item) => item.id === focusTask);
     const label = timer
       ? timer.status === 'paused'
@@ -464,12 +496,13 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     );
     toggle.title = timer
       ? `${timer.phase} ${timer.status}`
-      : 'Start a 25-minute focus session';
+      : `Start a ${progress.focusPreset.focusMinutes}-minute focus session`;
     reset.disabled = !timer;
     habitat.dataset.mood = snapshot.mood;
-    const duration = timer?.phase === 'Break' ? 5 * 60_000 : FOCUS_MS;
+    const duration =
+      timer?.durationMs ?? timerDuration('Focus', progress.focusPreset);
     pocket.update(
-      formatCountdown(timer?.remainingMs ?? FOCUS_MS),
+      formatCountdown(timer?.remainingMs ?? duration),
       timer?.phase ?? 'Focus',
       Math.max(0, Math.min(1, 1 - (timer?.remainingMs ?? duration) / duration)),
       timer?.status ?? 'ready',
@@ -494,7 +527,9 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       timer === null,
       store.readOnly,
       due,
+      progress.focusPreset.focusMinutes,
     );
+    pocket.setToday(progress.focusDay, progress.tasks, localDay(now));
     pocket.setWaterSnooze(!previewingWater && progress.waterMinutes !== 0);
     toggle.setAttribute('aria-pressed', String(timer?.status === 'running'));
     const playLabels = {
@@ -592,6 +627,8 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       decor,
       lighting,
       waterMinutes,
+      focusPreset,
+      roaming,
     } = progress;
     const snapshot = {
       progress: {
@@ -603,22 +640,21 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
         decor,
         lighting,
         waterMinutes,
+        focusPreset,
+        roaming,
       },
       saveProblem,
-      roaming: play.enabled,
       sound: audio.enabled,
       error,
     };
     enqueue(() => publishHabitatSettings(snapshot));
   };
   const unsubscribePlay = await observePlay((snapshot) => {
-    const changed = play.enabled !== snapshot.enabled;
     const waterChanged = play.water !== snapshot.water;
     play = snapshot;
     playReceivedAt = performance.now();
     playStartedAt = playReceivedAt - snapshot.elapsedMs;
     if (waterChanged && habitatVisible) render();
-    if (changed) reportSettings();
   });
   const unsubscribeFocus = await observeFocus((focused) => {
     windowFocused = focused;
@@ -666,6 +702,8 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   );
   try {
     await setGhostMode(progress.ghost);
+    await setPlayfulRoaming(progress.roaming);
+    pocket.setSaveProblem(saveProblem, store.readOnly);
     await revealHabitat(render(true)!);
   } catch (error) {
     unsubscribePlay();
@@ -735,7 +773,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   });
   pet.disabled = false;
   toggle.addEventListener('click', () => {
-    engine.toggleTimer(Date.now());
+    engine.toggleTimer(Date.now(), progress.focusPreset);
     render();
   });
   reset.addEventListener('click', () => {
@@ -806,8 +844,16 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
             break;
           case 'roaming':
             await setPlayfulRoaming(change.value);
-            play = { ...play, enabled: change.value };
-            break;
+            progress = { ...progress, roaming: change.value };
+            void persist();
+            return;
+          case 'focusPreset':
+            if (!isFocusPreset(change.value))
+              throw new Error('Choose valid focus and break durations.');
+            progress = { ...progress, focusPreset: change.value };
+            render();
+            void persist();
+            return;
           case 'ghost':
             await setGhostMode(change.value);
             progress = { ...progress, ghost: change.value };
@@ -900,6 +946,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     clearInterval(agentInterval);
     clearTimeout(greetingEnd);
     clearTimeout(pouchCueTimer);
+    clearTimeout(retrySave);
     unsubscribePlay();
     unsubscribePocket();
     unsubscribeSettings();

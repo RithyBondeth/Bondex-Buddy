@@ -13,6 +13,8 @@ export const hash = (value) => createHash('sha256').update(value).digest('hex');
 const json = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const legalName = /^(licen[cs]e|copying|copyright|notice|unlicense)([._-]|$)/i;
+const spdxTextRoot =
+  '/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/';
 const inside = (root, file) => {
   const rel = path.relative(root, file);
   return (
@@ -226,13 +228,16 @@ export function buildNotices(root, resolutions) {
             .replace(/\.git$/, '')
             .replace(/\/$/, '');
           const expected = `${new URL(repository).pathname}/${pkg.revision}/`;
+          const declaredText = pkg.license
+            ?.split(/[^a-zA-Z0-9.-]+/)
+            .some((id) => url.pathname === `${spdxTextRoot}${id}.txt`);
           if (
             url.protocol !== 'https:' ||
             url.hostname !== 'raw.githubusercontent.com' ||
-            !url.pathname.startsWith(expected)
+            (!url.pathname.startsWith(expected) && !declaredText)
           )
             throw new Error(
-              `Upstream evidence is not pinned to the package revision: ${id}`,
+              `Upstream evidence is not pinned to the package revision or a declared SPDX text: ${id}`,
             );
           const bytes = readEvidence(
             path.join(root, 'third-party'),

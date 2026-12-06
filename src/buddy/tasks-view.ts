@@ -90,6 +90,7 @@ export function tasksView(controls: TaskControls, back: () => void) {
   let failed = false;
   let due: FocusTask[] = [];
   let editing: string | null = null;
+  let focusMinutes = 25;
 
   function render() {
     const pending = tasks.filter((task) => !task.done);
@@ -213,7 +214,7 @@ export function tasksView(controls: TaskControls, back: () => void) {
       focus.disabled = !canStart;
       focus.dataset.taskControl = `focus-${task.id}`;
       focus.title = canStart
-        ? 'Start a 25-minute focus session'
+        ? `Start a ${focusMinutes}-minute focus session`
         : 'A focus session or break is already open';
       focus.setAttribute('aria-label', `Focus on ${task.title}`);
       focus.addEventListener('click', () => {
@@ -347,12 +348,14 @@ export function tasksView(controls: TaskControls, back: () => void) {
       ready: boolean,
       locked: boolean,
       dueNow: FocusTask[],
+      minutes: number,
     ) {
       if (
         tasks === next &&
         current === active &&
         canStart === ready &&
         readOnly === locked &&
+        focusMinutes === minutes &&
         due.length === dueNow.length &&
         due.every((task, index) => task === dueNow[index])
       )
@@ -361,6 +364,7 @@ export function tasksView(controls: TaskControls, back: () => void) {
       current = active;
       canStart = ready;
       readOnly = locked;
+      focusMinutes = minutes;
       due = dueNow;
       render();
     },

@@ -1,7 +1,23 @@
+import {
+  DEFAULT_FOCUS_PRESET,
+  isFocusPreset,
+  type FocusPreset,
+} from '../../website/shared/focus-presets';
+import { decodeTasks, TASK_LIMIT, type FocusTask } from './tasks';
+import { isWaterInterval, type WaterInterval } from './water';
+import { isCompanion, type CompanionId } from './companions';
+import { timerDuration, type TimerCheckpoint } from './spirit';
+import type { FocusDay } from './focus-day';
+
 export type Decor = 'none' | 'plant' | 'lantern';
 export type Outfit = 'none' | 'beanie' | 'scarf';
+interface ActiveFocus {
+  timer: TimerCheckpoint;
+  taskId: string | null;
+}
+
 export interface Progress {
-  version: 2;
+  version: 3;
   companion: CompanionId;
   outfit: Outfit;
   ghost: boolean;
@@ -10,9 +26,13 @@ export interface Progress {
   lighting: 'auto' | 'day';
   tasks: FocusTask[];
   waterMinutes: WaterInterval;
+  roaming: boolean;
+  focusPreset: FocusPreset;
+  activeFocus: ActiveFocus | null;
+  focusDay: FocusDay | null;
 }
 export const freshProgress = (): Progress => ({
-  version: 2,
+  version: 3,
   companion: 'ember',
   outfit: 'none',
   ghost: false,
@@ -21,6 +41,10 @@ export const freshProgress = (): Progress => ({
   lighting: 'auto',
   tasks: [],
   waterMinutes: 0,
+  roaming: true,
+  focusPreset: DEFAULT_FOCUS_PRESET,
+  activeFocus: null,
+  focusDay: null,
 });
 export const unlockAt: Record<Decor, number> = {
   none: 0,
@@ -44,13 +68,68 @@ export function canWear(
 ): boolean {
   return progress.completedFocusSessions >= outfitUnlockAt[outfit];
 }
+
+function decodeActiveFocus(
+  raw: unknown,
+  tasks: FocusTask[],
+): ActiveFocus | null {
+  if (raw === null) return null;
+  const { timer, taskId } = (raw ?? {}) as Partial<ActiveFocus>;
+  if (
+    !timer ||
+    !['Focus', 'Break'].includes(timer.phase) ||
+    !isFocusPreset(timer.preset) ||
+    (taskId !== null && !tasks.some(({ id }) => id === taskId))
+  )
+    throw new Error('Invalid active focus');
+  const timing = timer.timing;
+  const validTiming =
+    timing?.status === 'running'
+      ? Number.isSafeInteger(timing.deadline) &&
+        timing.deadline >= 0 &&
+        timing.deadline <= 8.64e15
+      : timing?.status === 'paused' &&
+        Number.isSafeInteger(timing.remainingMs) &&
+        timing.remainingMs > 0 &&
+        timing.remainingMs <= timerDuration(timer.phase, timer.preset);
+  if (!validTiming) throw new Error('Invalid focus timer');
+  return { timer, taskId: timer.phase === 'Focus' ? taskId! : null };
+}
+
+function decodeFocusDay(raw: unknown): FocusDay | null {
+  if (raw === null) return null;
+  const { day, total, byTask } = (raw ?? {}) as Partial<FocusDay>;
+  if (
+    typeof day !== 'number' ||
+    !Number.isSafeInteger(day) ||
+    typeof total !== 'number' ||
+    !Number.isSafeInteger(total) ||
+    total < 1 ||
+    !byTask ||
+    typeof byTask !== 'object' ||
+    Array.isArray(byTask)
+  )
+    throw new Error('Invalid focus totals');
+  const entries = Object.entries(byTask);
+  if (
+    entries.length > TASK_LIMIT ||
+    entries.some(
+      ([id, count]) =>
+        !/^[a-f0-9]{24}$/.test(id) || !Number.isSafeInteger(count) || count < 1,
+    ) ||
+    entries.reduce((sum, [, count]) => sum + count, 0) > total
+  )
+    throw new Error('Invalid focus task totals');
+  return { day, total, byTask };
+}
+
 export function decodeProgress(raw: string | null): Progress {
   if (raw === null) return freshProgress();
   const data: unknown = JSON.parse(raw);
   if (!data || typeof data !== 'object') throw new Error('Invalid progress');
   const p = data as Record<string, unknown>;
   if (
-    (p.version !== 1 && p.version !== 2) ||
+    (p.version !== 1 && p.version !== 2 && p.version !== 3) ||
     !Number.isSafeInteger(p.completedFocusSessions) ||
     (p.completedFocusSessions as number) < 0 ||
     (p.completedFocusSessions as number) > 1_000_000 ||
@@ -61,22 +140,35 @@ export function decodeProgress(raw: string | null): Progress {
   )
     throw new Error('Unsupported or invalid progress');
   if (
-    p.version === 2 &&
+    p.version !== 1 &&
     (typeof p.outfit !== 'string' ||
       !['none', 'beanie', 'scarf'].includes(p.outfit) ||
       typeof p.ghost !== 'boolean')
   )
     throw new Error('Invalid wardrobe preferences');
+  if (
+    p.version === 3 &&
+    (!isFocusPreset(p.focusPreset) || typeof p.roaming !== 'boolean')
+  )
+    throw new Error('Invalid focus or roaming preferences');
+  const tasks = p.version === 1 ? [] : decodeTasks(p.tasks);
   const result: Progress = {
-    version: 2,
+    version: 3,
     companion: isCompanion(p.companion) ? p.companion : 'ember',
     outfit: p.version === 1 ? 'none' : (p.outfit as Outfit),
     ghost: p.version === 1 ? false : (p.ghost as boolean),
     completedFocusSessions: p.completedFocusSessions as number,
     decor: p.decor as Decor,
     lighting: p.lighting as Progress['lighting'],
-    tasks: p.version === 1 ? [] : decodeTasks(p.tasks),
+    tasks,
     waterMinutes: isWaterInterval(p.waterMinutes) ? p.waterMinutes : 0,
+    roaming: typeof p.roaming === 'boolean' ? p.roaming : true,
+    focusPreset: isFocusPreset(p.focusPreset)
+      ? p.focusPreset
+      : DEFAULT_FOCUS_PRESET,
+    activeFocus:
+      p.version === 3 ? decodeActiveFocus(p.activeFocus, tasks) : null,
+    focusDay: p.version === 3 ? decodeFocusDay(p.focusDay) : null,
   };
   if (!canEquip(result, result.decor)) result.decor = 'none';
   if (!canWear(result, result.outfit)) result.outfit = 'none';
@@ -93,6 +185,3 @@ export function awardCompletions(progress: Progress, count: number): Progress {
     ),
   };
 }
-import { decodeTasks, type FocusTask } from './tasks';
-import { isWaterInterval, type WaterInterval } from './water';
-import { isCompanion, type CompanionId } from './companions';

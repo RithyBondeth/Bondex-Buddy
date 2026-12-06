@@ -3,18 +3,23 @@ import { listen } from '@tauri-apps/api/event';
 import type { Progress } from '../engine/progress';
 
 export interface HabitatSettings {
-  progress: Omit<Progress, 'tasks'>;
+  progress: Omit<Progress, 'tasks' | 'activeFocus' | 'focusDay'>;
   saveProblem: boolean;
-  roaming: boolean;
   sound: boolean;
   error: string | null;
 }
 
 type Preferences = Pick<
   Progress,
-  'companion' | 'decor' | 'outfit' | 'lighting' | 'ghost' | 'waterMinutes'
+  | 'companion'
+  | 'decor'
+  | 'outfit'
+  | 'lighting'
+  | 'ghost'
+  | 'waterMinutes'
+  | 'roaming'
+  | 'focusPreset'
 > & {
-  roaming: boolean;
   sound: boolean;
   waterPreview: true;
 };

@@ -1,8 +1,13 @@
+import {
+  DEFAULT_FOCUS_PRESET,
+  type FocusPreset,
+} from '../../website/shared/focus-presets';
+
 export type Mood = 'Idle' | 'Working' | 'Sleeping' | 'TeaBreak' | 'Happy';
 export type TimerPhase = 'Focus' | 'Break';
 
-export const FOCUS_MS = 25 * 60_000;
-export const BREAK_MS = 5 * 60_000;
+export const FOCUS_MS = DEFAULT_FOCUS_PRESET.focusMinutes * 60_000;
+export const BREAK_MS = DEFAULT_FOCUS_PRESET.breakMinutes * 60_000;
 const ACTIVE_SECONDS = 5;
 const STALE_ACTIVITY_MS = 15_000;
 
@@ -11,11 +16,18 @@ export interface ActivityReading {
   sampledAtMs: number;
 }
 
-interface Session {
+export interface TimerCheckpoint {
   phase: TimerPhase;
-  running: boolean;
-  deadline: number;
-  remainingMs: number;
+  preset: FocusPreset;
+  timing:
+    | { status: 'running'; deadline: number }
+    | { status: 'paused'; remainingMs: number };
+}
+
+export function timerDuration(phase: TimerPhase, preset: FocusPreset) {
+  return (
+    (phase === 'Focus' ? preset.focusMinutes : preset.breakMinutes) * 60_000
+  );
 }
 
 export interface SpiritSnapshot {
@@ -24,16 +36,19 @@ export interface SpiritSnapshot {
     phase: TimerPhase;
     status: 'running' | 'paused';
     remainingMs: number;
+    durationMs: number;
   } | null;
   completedFocusSessions: number;
+  lastFocusCompletedAt: number | null;
   activityAvailable: boolean;
 }
 
 /** Deterministic state machine. All clock and activity inputs are injected. */
 export class SpiritEngine {
   private now: number;
-  private session: Session | null = null;
+  private session: TimerCheckpoint | null;
   private completed = 0;
+  private lastFocusCompletedAt: number | null = null;
   private idleSeconds: number | null = null;
   private sampledAt = -Infinity;
   private activeSince: number | null = null;
@@ -41,8 +56,22 @@ export class SpiritEngine {
   private returningUntil = 0;
   private happyUntil = 0;
 
-  constructor(nowMs = 0) {
+  constructor(nowMs = 0, session: TimerCheckpoint | null = null) {
     this.now = nowMs;
+    this.session = session;
+    if (session?.timing.status === 'running') {
+      const latestDeadline =
+        nowMs + timerDuration(session.phase, session.preset);
+      if (session.timing.deadline > latestDeadline)
+        this.session = {
+          ...session,
+          timing: { status: 'running', deadline: latestDeadline },
+        };
+    }
+  }
+
+  checkpoint(): TimerCheckpoint | null {
+    return this.session;
   }
 
   private advance(nowMs: number): void {
@@ -52,13 +81,24 @@ export class SpiritEngine {
       this.idleSeconds = null;
       this.activeSince = null;
     }
-    if (!this.session?.running || this.now < this.session.deadline) return;
-    if (this.session.phase === 'Focus') {
+    const session = this.session;
+    if (
+      session?.timing.status !== 'running' ||
+      this.now < session.timing.deadline
+    )
+      return;
+    if (session.phase === 'Focus') {
       this.completed++;
-      const deadline = this.session.deadline + BREAK_MS;
+      this.lastFocusCompletedAt = session.timing.deadline;
+      const deadline =
+        session.timing.deadline + timerDuration('Break', session.preset);
       this.session =
         this.now < deadline
-          ? { phase: 'Break', running: true, deadline, remainingMs: BREAK_MS }
+          ? {
+              phase: 'Break',
+              preset: session.preset,
+              timing: { status: 'running', deadline },
+            }
           : null;
     } else {
       this.session = null;
@@ -96,21 +136,33 @@ export class SpiritEngine {
     }
   }
 
-  toggleTimer(nowMs: number): void {
+  toggleTimer(nowMs: number, preset = DEFAULT_FOCUS_PRESET): void {
     this.advance(nowMs);
     if (!this.session) {
       this.session = {
         phase: 'Focus',
-        running: true,
-        deadline: this.now + FOCUS_MS,
-        remainingMs: FOCUS_MS,
+        preset,
+        timing: {
+          status: 'running',
+          deadline: this.now + timerDuration('Focus', preset),
+        },
       };
-    } else if (this.session.running) {
-      this.session.remainingMs = Math.max(0, this.session.deadline - this.now);
-      this.session.running = false;
+    } else if (this.session.timing.status === 'running') {
+      this.session = {
+        ...this.session,
+        timing: {
+          status: 'paused',
+          remainingMs: this.session.timing.deadline - this.now,
+        },
+      };
     } else {
-      this.session.deadline = this.now + this.session.remainingMs;
-      this.session.running = true;
+      this.session = {
+        ...this.session,
+        timing: {
+          status: 'running',
+          deadline: this.now + this.session.timing.remainingMs,
+        },
+      };
     }
   }
 
@@ -125,7 +177,11 @@ export class SpiritEngine {
   interact(nowMs: number): boolean {
     this.advance(nowMs);
     // Interaction cannot displace Working during a running focus session.
-    if (this.session?.phase === 'Focus' && this.session.running) return false;
+    if (
+      this.session?.phase === 'Focus' &&
+      this.session.timing.status === 'running'
+    )
+      return false;
     this.happyUntil = this.now + 2000;
     return true;
   }
@@ -134,7 +190,10 @@ export class SpiritEngine {
     this.advance(nowMs);
     const night = localMinutes >= 23 * 60 + 30 || localMinutes < 6 * 60;
     let mood: Mood = 'Idle';
-    if (this.session?.running && this.session.phase === 'Focus')
+    if (
+      this.session?.timing.status === 'running' &&
+      this.session.phase === 'Focus'
+    )
       mood = 'Working';
     else if (this.happyUntil > this.now) mood = 'Happy';
     else if (this.session?.phase === 'Break') mood = 'TeaBreak';
@@ -149,13 +208,16 @@ export class SpiritEngine {
       timer: this.session
         ? {
             phase: this.session.phase,
-            status: this.session.running ? 'running' : 'paused',
-            remainingMs: this.session.running
-              ? Math.max(0, this.session.deadline - this.now)
-              : this.session.remainingMs,
+            status: this.session.timing.status,
+            remainingMs:
+              this.session.timing.status === 'running'
+                ? this.session.timing.deadline - this.now
+                : this.session.timing.remainingMs,
+            durationMs: timerDuration(this.session.phase, this.session.preset),
           }
         : null,
       completedFocusSessions: this.completed,
+      lastFocusCompletedAt: this.lastFocusCompletedAt,
       activityAvailable: this.idleSeconds !== null,
     };
   }

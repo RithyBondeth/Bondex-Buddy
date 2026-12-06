@@ -27,6 +27,25 @@ const questions = [
     'Choose a reminder interval in Companion settings. Your pet visits with a water droplet when a break is due. Open its pocket to mark a drink, snooze for ten minutes, or skip the reminder.',
   ],
 ];
+
+function releaseDownloads() {
+  return [
+    ['macOS (Apple Silicon)', process.env.BONDEX_MACOS_ARM64_DOWNLOAD_URL],
+    ['macOS (Intel)', process.env.BONDEX_MACOS_INTEL_DOWNLOAD_URL],
+    ['Windows', process.env.BONDEX_WINDOWS_DOWNLOAD_URL],
+  ].flatMap(([label, configured]) => {
+    if (!label || !configured) return [];
+    try {
+      const url = new URL(configured);
+      return url.protocol === 'https:' && !url.username && !url.password
+        ? [{ label, href: url.href }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 function Brand() {
   return (
     <a
@@ -47,6 +66,10 @@ function Brand() {
 }
 
 export default function Home() {
+  const downloads = releaseDownloads();
+  const releaseLabel = downloads.length
+    ? 'Download Bondex Buddy'
+    : 'View release status';
   return (
     <FieldBackground>
       <a className="skip-link" href="#main-content">
@@ -62,12 +85,12 @@ export default function Home() {
           </div>
           <MotionToggle />
           <a className="button button-small" href="#get-the-app">
-            Get the app
+            {downloads.length ? 'Download' : 'Release status'}
           </a>
         </nav>
       </header>
       <main id="main-content">
-        <CompanionHero>
+        <CompanionHero releaseLabel={releaseLabel}>
           <section
             className="field-section toolkit"
             id="desktop-tools"
@@ -146,13 +169,23 @@ export default function Home() {
               Bring a buddy <em>home.</em>
             </h2>
             <p>
-              Bondex Buddy is in development. Public downloads are planned for a
-              future release. Follow the project or build the desktop app from
-              source.
+              {downloads.length
+                ? 'Choose the installer for your desktop.'
+                : 'Public installers are in preparation. Follow releases on GitHub or build the desktop app from source.'}
             </p>
             <div className="field-release-actions">
-              <a className="button button-primary" href={repository}>
-                View on GitHub
+              {downloads.map(({ label, href }) => (
+                <a key={label} className="button button-primary" href={href}>
+                  Download for {label}
+                </a>
+              ))}
+              <a
+                className={
+                  downloads.length ? 'text-link' : 'button button-primary'
+                }
+                href={repository + '/releases'}
+              >
+                GitHub releases
               </a>
               <a
                 className="text-link"

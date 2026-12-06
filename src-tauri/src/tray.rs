@@ -19,7 +19,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let reset = MenuItem::with_id(app, "reset", "Reset to bottom right", true, None::<&str>)?;
     let display = MenuItem::with_id(app, "display", "Move to next display", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Tiny Desk Spirit", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Bondex Buddy", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -86,10 +86,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
                 let _ = window.emit("buddy-tab", "close");
             }
             let result = match event.id.as_ref() {
-                "show" => {
-                    crate::roaming::set_enabled(&window, false);
-                    shell::show_existing(&window)
-                }
+                "show" => shell::show_existing(&window),
                 "hide" => window.hide(),
                 "reset" => shell::reset_position(&window),
                 "display" => shell::next_display(&window),

@@ -26,7 +26,7 @@ fn valid(raw: &str) -> Result<(), String> {
         return Err("Progress exceeds size limit".into());
     }
     let value: serde_json::Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
-    if !matches!(value.get("version").and_then(|v| v.as_u64()), Some(1 | 2)) {
+    if !matches!(value.get("version").and_then(|v| v.as_u64()), Some(1..=3)) {
         return Err("Unsupported progress version".into());
     }
     Ok(())
@@ -82,7 +82,7 @@ mod tests {
         let _ = fs::remove_file(&path);
         assert_eq!(read(&path).unwrap(), None);
         write(&path, "{\"version\":1,\"completedFocusSessions\":1}").unwrap();
-        write(&path, "{\"version\":1,\"completedFocusSessions\":3}").unwrap();
+        write(&path, "{\"version\":3,\"completedFocusSessions\":3}").unwrap();
         let previous = read(&path).unwrap();
         assert!(write(&path, "broken").is_err());
         assert_eq!(read(&path).unwrap(), previous);

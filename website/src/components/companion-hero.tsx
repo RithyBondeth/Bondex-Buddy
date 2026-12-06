@@ -1,7 +1,13 @@
 'use client';
 
 import Image from 'next/image';
-import { useState, useReducer, type ReactNode } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useState,
+  useReducer,
+  type ReactNode,
+} from 'react';
 import { motion } from 'motion/react';
 import {
   CompanionHabitat,
@@ -14,6 +20,7 @@ import {
 } from '@/lib/habitat-selection';
 import { avengers, companions } from '@/lib/companions';
 import { easeOut } from '@/lib/motion';
+import { readPreference, writePreference } from '@/lib/local-preferences';
 import { useCalmMotion } from '@/components/motion-preferences';
 import { DeskSpiritGuide } from './desk-spirit-guide';
 import { AvengersLineup } from './avengers-lineup';
@@ -23,8 +30,15 @@ import './companion-hero.css';
 
 const roster = [...companions, ...avengers];
 const avengersStart = companions.length;
+const companionPreference = 'bondex-buddy.preview.companion.v1';
 
-export function CompanionHero({ children }: { children: ReactNode }) {
+export function CompanionHero({
+  children,
+  releaseLabel,
+}: {
+  children: ReactNode;
+  releaseLabel: string;
+}) {
   const [habitat, dispatch] = useReducer(
     reduceHabitatSelection,
     roster.length,
@@ -41,9 +55,19 @@ export function CompanionHero({ children }: { children: ReactNode }) {
   } | null>(null);
   const companion = roster[selected];
   const reduce = useCalmMotion();
+  useEffect(() => {
+    const saved = readPreference(companionPreference);
+    const index = roster.findIndex(({ id }) => id === saved);
+    if (index <= 0) return;
+    startTransition(() => {
+      setShowAvengers(index >= avengersStart);
+      dispatch({ type: 'request', index });
+    });
+  }, []);
   const choose = (index: number) => {
     setPetMessage(null);
     dispatch({ type: 'request', index });
+    writePreference(companionPreference, roster[index].id);
   };
   const switchRoster = (heroes: boolean) => {
     if (heroes === showAvengers) return;
@@ -81,7 +105,7 @@ export function CompanionHero({ children }: { children: ReactNode }) {
             </p>
             <div className="hero-actions">
               <a className="button button-primary" href="#get-the-app">
-                Get Bondex Buddy
+                {releaseLabel}
               </a>
               <a className="hero-demo" href="#how-it-works">
                 <span aria-hidden="true">▶</span> Try the timer

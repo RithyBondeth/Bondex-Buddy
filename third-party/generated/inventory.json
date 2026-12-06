@@ -11,29 +11,8 @@
     "src-tauri/Cargo.lock": "226942f55db397b7f8fbe24f23755769e5a36fc2cc48f543e2e9df3c36498905"
   },
   "packageCount": 315,
-  "uniqueLicenseFiles": 195,
-  "unresolved": [
-    "cargo:block2@0.6.2",
-    "cargo:dispatch2@0.3.1",
-    "cargo:objc2-app-kit@0.3.2",
-    "cargo:objc2-cloud-kit@0.3.2",
-    "cargo:objc2-core-data@0.3.2",
-    "cargo:objc2-core-foundation@0.3.2",
-    "cargo:objc2-core-graphics@0.3.2",
-    "cargo:objc2-core-image@0.3.2",
-    "cargo:objc2-core-text@0.3.2",
-    "cargo:objc2-core-video@0.3.2",
-    "cargo:objc2-encode@4.1.0",
-    "cargo:objc2-exception-helper@0.1.1",
-    "cargo:objc2-foundation@0.3.2",
-    "cargo:objc2-io-surface@0.3.2",
-    "cargo:objc2-quartz-core@0.3.2",
-    "cargo:objc2-security@0.3.2",
-    "cargo:objc2-service-management@0.3.2",
-    "cargo:objc2-web-kit@0.3.2",
-    "cargo:objc2@0.6.5",
-    "cargo:selectors@0.38.0"
-  ],
+  "uniqueLicenseFiles": 199,
+  "unresolved": [],
   "packages": [
     {
       "id": "cargo:adler2@2.0.1",
@@ -435,10 +414,21 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-b4167b582b2f-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/b4167b582b2f75f9a1be75495c41b765344fd03c/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:brotli-decompressor@6.3.2",
@@ -1572,10 +1562,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-8852b424193c-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/8852b424193ca41602281b3d7540d7c8ed51e49a/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:displaydoc@0.2.7",
@@ -3623,10 +3636,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-cloud-kit@0.3.2",
@@ -3641,10 +3677,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-core-data@0.3.2",
@@ -3659,10 +3718,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-core-foundation@0.3.2",
@@ -3677,10 +3759,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-core-graphics@0.3.2",
@@ -3695,10 +3800,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-core-image@0.3.2",
@@ -3713,10 +3841,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-core-text@0.3.2",
@@ -3731,10 +3882,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-core-video@0.3.2",
@@ -3749,10 +3923,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-encode@4.1.0",
@@ -3767,10 +3964,21 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-8d214f547736-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/8d214f5477365ffcbcbb7de058c86ed9a518efb7/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-exception-helper@0.1.1",
@@ -3785,10 +3993,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-8d214f547736-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/8d214f5477365ffcbcbb7de058c86ed9a518efb7/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-foundation@0.3.2",
@@ -3803,10 +4034,21 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-io-surface@0.3.2",
@@ -3821,10 +4063,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-quartz-core@0.3.2",
@@ -3839,10 +4104,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-security@0.3.2",
@@ -3857,10 +4145,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-service-management@0.3.2",
@@ -3875,10 +4186,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2-web-kit@0.3.2",
@@ -3893,10 +4227,33 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-7b1abfd750a2-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-Zlib.txt",
+          "file": "licenses/bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d.txt",
+          "sha256": "bfb1112d49db5b1daecdfef24bd7e2f3ea0bafb33aa67aa0ab51e2bf8407c03d",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Zlib.txt"
+        },
+        {
+          "name": "upstream/spdx-Apache-2.0.txt",
+          "file": "licenses/074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff.txt",
+          "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/Apache-2.0.txt"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:objc2@0.6.5",
@@ -3911,10 +4268,21 @@
         "aarch64-apple-darwin",
         "x86_64-apple-darwin"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/objc2-d7d2fa23ceaa-LICENSE.txt",
+          "file": "licenses/7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54.txt",
+          "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+          "upstream": "https://raw.githubusercontent.com/madsmtm/objc2/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md"
+        },
+        {
+          "name": "upstream/spdx-MIT.txt",
+          "file": "licenses/6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MIT.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:once_cell@1.21.4",
@@ -4873,10 +5241,15 @@
         "x86_64-apple-darwin",
         "x86_64-pc-windows-msvc"
       ],
-      "files": [],
-      "issues": [
-        "No standalone license text collected; inspect source headers and upstream licensing."
-      ]
+      "files": [
+        {
+          "name": "upstream/spdx-MPL-2.0.txt",
+          "file": "licenses/66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172.txt",
+          "sha256": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172",
+          "upstream": "https://raw.githubusercontent.com/spdx/license-list-data/8a04f0303d95c4f932210b118588c662665bd383/text/MPL-2.0.txt"
+        }
+      ],
+      "issues": []
     },
     {
       "id": "cargo:semver@1.0.28",

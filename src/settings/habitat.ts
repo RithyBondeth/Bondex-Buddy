@@ -9,6 +9,12 @@ import {
 } from '../engine/companions';
 import { WATER_INTERVALS, isWaterInterval } from '../engine/water';
 import type { HabitatChange, HabitatSettings } from '../platform/settings';
+import {
+  BREAK_MINUTES_MAX,
+  FOCUS_MINUTES_MAX,
+  FOCUS_PRESETS,
+  isFocusPreset,
+} from '../../website/shared/focus-presets';
 
 export function settingRow(
   label: string,
@@ -110,6 +116,34 @@ export function habitatSettings(
     ),
     previewWater,
   );
+  const focus = settingsGroup('Focus timer');
+  const presets = settingSelect([
+    ...FOCUS_PRESETS.map(
+      ({ label, focusMinutes, breakMinutes }): [string, string] => [
+        label,
+        `${label} · ${focusMinutes}/${breakMinutes}`,
+      ],
+    ),
+    ['custom', 'Custom'],
+  ]);
+  presets.options[presets.options.length - 1].disabled = true;
+  const focusMinutes = element('input', 'setting-select setting-minutes');
+  const breakMinutes = element('input', 'setting-select setting-minutes');
+  for (const [input, max] of [
+    [focusMinutes, FOCUS_MINUTES_MAX],
+    [breakMinutes, BREAK_MINUTES_MAX],
+  ] as const) {
+    input.disabled = true;
+    input.type = 'number';
+    input.required = true;
+    input.min = '1';
+    input.max = String(max);
+  }
+  focus.append(
+    settingRow('Preset', presets, 'Changes apply to the next session.'),
+    settingRow('Focus minutes', focusMinutes),
+    settingRow('Break minutes', breakMinutes),
+  );
   const startup = settingsGroup('Startup');
   const login = settingSwitch();
   const loginRow = settingRow(
@@ -120,7 +154,7 @@ export function habitatSettings(
   const loginHint = loginRow.querySelector('small')!;
   if (!isTauri()) loginHint.textContent = 'Desktop app only.';
   startup.append(loginRow);
-  section.append(appearance, behavior, water, startup);
+  section.append(appearance, behavior, focus, water, startup);
 
   const controls = [
     companion,
@@ -130,6 +164,9 @@ export function habitatSettings(
     roam,
     ghost,
     sound,
+    presets,
+    focusMinutes,
+    breakMinutes,
     waterMinutes,
     previewWater,
   ];
@@ -159,9 +196,18 @@ export function habitatSettings(
     outfit.value = snapshot.progress.outfit;
     lighting.value = snapshot.progress.lighting;
     ghost.checked = snapshot.progress.ghost;
-    roam.checked = snapshot.roaming;
+    roam.checked = snapshot.progress.roaming;
     sound.checked = snapshot.sound;
     waterMinutes.value = String(snapshot.progress.waterMinutes);
+    const preset = snapshot.progress.focusPreset;
+    focusMinutes.value = String(preset.focusMinutes);
+    breakMinutes.value = String(preset.breakMinutes);
+    presets.value =
+      FOCUS_PRESETS.find(
+        (option) =>
+          option.focusMinutes === preset.focusMinutes &&
+          option.breakMinutes === preset.breakMinutes,
+      )?.label ?? 'custom';
     previewWater.disabled = !isTauri();
     const count = snapshot.progress.completedFocusSessions;
     progressNote.textContent = snapshot.saveProblem
@@ -175,8 +221,7 @@ export function habitatSettings(
     announce('');
     if (!isTauri()) {
       const next = { ...latest, progress: { ...latest.progress } };
-      if (change.setting === 'roaming' || change.setting === 'sound')
-        next[change.setting] = change.value;
+      if (change.setting === 'sound') next.sound = change.value;
       else Object.assign(next.progress, { [change.setting]: change.value });
       render(next);
       return;
@@ -245,6 +290,37 @@ export function habitatSettings(
     const value = Number(waterMinutes.value);
     if (isWaterInterval(value)) void change({ setting: 'waterMinutes', value });
   });
+  presets.addEventListener('change', () => {
+    const preset = FOCUS_PRESETS.find(({ label }) => label === presets.value);
+    if (preset)
+      void change({
+        setting: 'focusPreset',
+        value: {
+          focusMinutes: preset.focusMinutes,
+          breakMinutes: preset.breakMinutes,
+        },
+      });
+  });
+  for (const input of [focusMinutes, breakMinutes]) {
+    input.addEventListener('change', () => {
+      const value = {
+        focusMinutes: focusMinutes.valueAsNumber,
+        breakMinutes: breakMinutes.valueAsNumber,
+      };
+      if (isFocusPreset(value)) void change({ setting: 'focusPreset', value });
+      else if (latest) {
+        input.value = String(
+          input === focusMinutes
+            ? latest.progress.focusPreset.focusMinutes
+            : latest.progress.focusPreset.breakMinutes,
+        );
+        announce(
+          `Enter a whole number from ${input.min} to ${input.max}.`,
+          true,
+        );
+      }
+    });
+  }
   previewWater.addEventListener('click', () => {
     void change({ setting: 'waterPreview', value: true });
   });
@@ -285,7 +361,6 @@ export function habitatSettings(
     render({
       progress: freshProgress(),
       saveProblem: false,
-      roaming: true,
       sound: false,
       error: null,
     });
