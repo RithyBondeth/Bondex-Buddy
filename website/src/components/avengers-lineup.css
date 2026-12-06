@@ -1,0 +1,235 @@
+.avengers-lineup {
+  color: var(--foreground);
+  background: var(--jelly-surface);
+  border-block: 1px solid #313c53;
+}
+.lineup-intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: clamp(24px, 4vw, 52px);
+}
+.avengers-lineup .lineup-intro h2 {
+  margin: 0;
+  font-size: clamp(42px, 6.1vw, 94px);
+}
+.avengers-lineup h2 em {
+  color: var(--jelly-cyan);
+}
+.avengers-lineup .lineup-intro p {
+  max-width: 34ch;
+  color: var(--muted-foreground);
+}
+.lineup-panels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 1vw, 16px);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.lineup-panels li:first-child {
+  grid-column: span 2;
+}
+.lineup-panel {
+  --card-edge: color-mix(in srgb, var(--pocket-color) 50%, var(--pocket-base));
+  --card-bloom: color-mix(in srgb, var(--pocket-color) 42%, transparent);
+  --sprite-shift: -10px;
+  --sprite-lean: -4deg;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  text-decoration: none;
+  border: 1px solid var(--card-edge);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--pocket-base);
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.lineup-panel[data-pocket-theme='iron-man'],
+.lineup-panel[data-pocket-theme='thor'] {
+  --sprite-shift: -18px;
+  --sprite-lean: 4deg;
+}
+.lineup-panel[data-pocket-theme='hulk'] {
+  --sprite-shift: -3px;
+  --sprite-lean: 0deg;
+}
+.lineup-panel::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 16% 6% 0;
+  box-shadow: 0 9px 35px var(--card-bloom);
+  opacity: 0;
+  transition: opacity 420ms ease;
+  pointer-events: none;
+}
+.lineup-panel[aria-current='true'] {
+  border-color: var(--pocket-color);
+}
+.lineup-panel:is(:hover, :focus-visible) {
+  z-index: 1;
+}
+.lineup-panel:is(:hover, :focus-visible)::before {
+  opacity: 0.75;
+}
+.lineup-panel:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.lineup-frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  position: relative;
+  height: clamp(148px, 15vw, 232px);
+  background: radial-gradient(
+    circle at 50% 45%,
+    var(--pocket-trim),
+    var(--pocket-base) 80%
+  );
+}
+.lineup-scene {
+  object-fit: cover;
+  object-position: 50% 53%;
+  image-rendering: pixelated;
+  opacity: 0.82;
+  transition: transform 850ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.lineup-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 48%, var(--pocket-base));
+  pointer-events: none;
+}
+.lineup-aura {
+  position: absolute;
+  inset: -25%;
+  background: var(--pocket-pattern);
+  opacity: 0.67;
+  mask-image: linear-gradient(150deg, black, transparent 70%);
+  transition: transform 850ms ease;
+}
+.lineup-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 60%;
+  max-width: 182px;
+  aspect-ratio: 1;
+  border: 1px dashed var(--pocket-color);
+  outline: 1px solid var(--card-bloom);
+  outline-offset: 8px;
+  opacity: 0.24;
+  transform: translate(-50%, -50%) scale(0.86);
+  transition:
+    transform 760ms cubic-bezier(0.2, 0.8, 0.25, 1),
+    opacity 550ms ease;
+}
+.lineup-sprite {
+  position: relative;
+  z-index: 1;
+  width: min(84%, 162px);
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 5px 0 #100f1ba6);
+  transition: transform 650ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+.lineup-panels li:first-child .lineup-sprite {
+  width: min(72%, 215px);
+}
+
+.lineup-panel:is(:hover, :focus-visible) .lineup-orbit {
+  opacity: 0.64;
+}
+
+.lineup-caption {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  flex: 1;
+  padding: 12px clamp(28px, 3vw, 52px) 16px clamp(10px, 1.5vw, 20px);
+  border-top: 1px solid var(--card-edge);
+  gap: 7px;
+}
+.lineup-caption strong {
+  font: 650 clamp(19px, 2vw, 32px)/1.04 var(--font-pixel);
+  color: #fff7ed;
+}
+.lineup-caption small {
+  color: var(--pocket-color);
+  font: 500 11px/1.35 var(--field-mono);
+}
+.lineup-arrow {
+  position: absolute;
+  bottom: 15px;
+  right: clamp(8px, 1.3vw, 18px);
+  color: var(--pocket-color);
+  transition: transform 350ms ease;
+}
+
+@media (max-width: 900px) {
+  .lineup-panels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lineup-panels li:first-child {
+    grid-column: 1 / -1;
+  }
+  .lineup-panels li:first-child .lineup-frame {
+    height: 200px;
+  }
+}
+@media (max-width: 650px) {
+  .lineup-intro {
+    display: grid;
+    gap: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .lineup-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lineup-frame {
+    height: 118px;
+  }
+  .lineup-caption {
+    padding-bottom: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion-paused='false'] .lineup-panel:is(:hover, :focus-visible) {
+    transform: translateY(-5px);
+  }
+  [data-motion-paused='false']
+    .lineup-panel:is(:hover, :focus-visible)
+    .lineup-scene {
+    transform: scale(1.11);
+  }
+  [data-motion-paused='false']
+    .lineup-panel:is(:hover, :focus-visible)
+    .lineup-aura {
+    transform: translateY(9%) scale(1.08);
+  }
+  [data-motion-paused='false']
+    .lineup-panel:is(:hover, :focus-visible)
+    .lineup-orbit {
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  [data-motion-paused='false']
+    .lineup-panel:is(:hover, :focus-visible)
+    .lineup-sprite {
+    transform: translateY(var(--sprite-shift)) rotate(var(--sprite-lean))
+      scale(1.13);
+  }
+  [data-motion-paused='false']
+    .lineup-panel:is(:hover, :focus-visible)
+    .lineup-arrow {
+    transform: translate(3px, -3px);
+  }
+}

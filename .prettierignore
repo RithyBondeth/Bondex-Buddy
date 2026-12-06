@@ -1,0 +1,16 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+src-tauri/Cargo.lock
+package-lock.json
+*.pdf
+*.png
+*.ico
+*.icns
+third-party/generated
+third-party/upstream
+.impeccable/
+
+# The landing page has its own formatting command.
+website/

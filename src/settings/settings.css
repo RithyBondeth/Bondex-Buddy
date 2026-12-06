@@ -1,0 +1,161 @@
+.settings-page {
+  background: var(--paper);
+}
+#settings {
+  min-height: 100vh;
+  max-width: 760px;
+  margin: auto;
+}
+#settings .panel-header {
+  padding: 18px 20px;
+  min-height: 90px;
+}
+#settings .panel-brand h1 {
+  font-size: 30px;
+}
+#settings .panel-tabs {
+  padding: 8px 20px;
+}
+.settings-body {
+  padding: 16px 20px 24px;
+}
+.settings-preview {
+  margin: 14px 20px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.settings-pane {
+  display: grid;
+  gap: 12px;
+  animation: pane-enter 300ms var(--ease-out) both;
+}
+.settings-group {
+  padding: 14px 15px 3px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--raised), var(--surface) 65%);
+  box-shadow: inset 0 1px #ffffff0b;
+}
+.settings-group h2 {
+  margin: 0 0 4px;
+  font: 600 20px/1.2 var(--pixel-font);
+  color: #d9f4ed;
+}
+.water-preview-button {
+  margin: 7px 0 9px;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+.setting-row:last-child {
+  border-bottom: none;
+}
+.setting-description {
+  display: grid;
+  gap: 4px;
+  padding-block: 6px;
+}
+.setting-description small,
+.settings-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.settings-note {
+  margin: 8px 0 10px;
+}
+.setting-select {
+  max-width: 135px;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding-inline: 5px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.setting-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.setting-minutes {
+  width: 64px;
+}
+#settings .setting-switch {
+  appearance: none;
+  width: 32px;
+  height: 19px;
+  margin: 0;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  display: grid;
+  place-items: center start;
+  padding: 3px;
+  cursor: pointer;
+  transition:
+    background 220ms var(--ease-out),
+    border-color 220ms var(--ease-out);
+}
+.setting-switch::after {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 240ms var(--ease-out),
+    background 220ms var(--ease-out);
+}
+#settings .setting-switch:checked {
+  border-color: var(--peach);
+  background: #23483f;
+}
+.setting-switch:checked::after {
+  background: var(--peach);
+  transform: translateX(12px);
+}
+#settings .setting-switch:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#settings .agent-connections {
+  margin: 0;
+  border-top: none;
+}
+#settings .agent-connection {
+  justify-content: space-between;
+  padding-block: 4px;
+  gap: 4px 8px;
+}
+#settings .agent-connection .connect-button {
+  min-width: 78px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-pane {
+    animation: none;
+  }
+  #settings .setting-switch,
+  .setting-switch::after {
+    transition: none;
+  }
+}
+
+#settings .outgoing-habitat {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+#settings .panel-brand {
+  position: relative;
+  z-index: 1;
+}

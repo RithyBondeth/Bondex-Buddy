@@ -1,0 +1,495 @@
+/* The wide habitat fades into the reading area. The pet stays on its own interactive layer. */
+.hero {
+  --night: #0d1524;
+  --gutter: max(6%, calc((100vw - 1268px) / 2));
+  background: var(--night);
+  color: #f5f8ff;
+}
+.hero-stage {
+  position: relative;
+  isolation: isolate;
+  max-width: 1600px;
+  margin: auto;
+  min-height: clamp(460px, 37vw, 590px);
+  display: grid;
+  align-items: center;
+}
+.hero-copy {
+  width: 47%;
+  margin-left: max(6%, calc((100% - 1268px) / 2));
+  padding: 52px 0 58px;
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.hero-copy a {
+  pointer-events: auto;
+}
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--pocket-color);
+  font: 650 12px/1.4 var(--field-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.pixel-spark {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  clip-path: polygon(
+    40% 0,
+    60% 0,
+    60% 24%,
+    76% 24%,
+    76% 40%,
+    100% 40%,
+    100% 60%,
+    76% 60%,
+    76% 76%,
+    60% 76%,
+    60% 100%,
+    40% 100%,
+    40% 76%,
+    24% 76%,
+    24% 60%,
+    0 60%,
+    0 40%,
+    24% 40%,
+    24% 24%,
+    40% 24%
+  );
+}
+.hero h1 {
+  margin: 18px 0;
+  font-size: clamp(62px, 7vw, 109px);
+  font-weight: 620;
+  line-height: 0.96;
+  letter-spacing: -0.075em;
+}
+.hero h1 > span {
+  font-family: var(--font-pixel);
+  font-weight: 550;
+  color: var(--pocket-color);
+  letter-spacing: -0.065em;
+}
+.hero-description {
+  max-width: 36ch;
+  color: #c4d0e0;
+  font-size: clamp(16px, 1.35vw, 20px);
+  line-height: 1.55;
+}
+.hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 23px;
+  margin-top: 25px;
+}
+.hero-actions .button {
+  background: var(--pocket-color);
+  border-color: transparent;
+  color: #102332;
+  font-size: 14px;
+  padding-inline: 21px;
+}
+.hero-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f3f7fc;
+  text-decoration: none;
+}
+.hero-demo span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid #94aec477;
+  border-radius: 50%;
+  font-size: 9px;
+}
+.hero-demo:hover {
+  text-decoration: underline;
+}
+.platforms {
+  margin-top: 15px;
+  font-size: 12px;
+  color: #aabaca;
+}
+.hero-habitat {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 68%;
+  isolation: isolate;
+}
+.hero-habitat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--night), transparent 56%),
+    linear-gradient(0deg, #0a182992, transparent 24%);
+}
+.hero .habitat-scene {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.habitat-location {
+  position: absolute;
+  z-index: 3;
+  right: max(9%, calc((100vw - 1268px) / 2));
+  bottom: 23px;
+  display: grid;
+  text-align: right;
+  gap: 3px;
+  padding: 6px 12px;
+  border-right: 2px solid var(--pocket-color);
+  background: linear-gradient(90deg, transparent, #07101ac7);
+  text-shadow: 0 1px 4px #07101a;
+  pointer-events: none;
+}
+.habitat-light {
+  font: 500 11px/1.4 var(--field-mono);
+  color: #e2efff;
+  letter-spacing: 0.06em;
+}
+.habitat-title {
+  font: 600 clamp(20px, 2vw, 29px)/1.1 var(--font-pixel);
+}
+.habitat-dock {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(170px, 0.62fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: clamp(16px, 3vw, 50px);
+  padding: 22px var(--gutter) 18px;
+  border-block: 1px solid #ffffff1c;
+  background: linear-gradient(125deg, #192333, #141b28);
+}
+.dock-heading h2 {
+  font: 600 clamp(19px, 1.8vw, 26px)/1.1 var(--font-sans);
+  letter-spacing: -0.045em;
+  margin: 0 0 12px;
+}
+.roster-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid #3c485b;
+  border-radius: 9px;
+  background: #101723;
+  gap: 2px;
+}
+.roster-switch button {
+  padding: 5px 9px;
+  color: #b6c1d1;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.roster-switch button[aria-pressed='true'] {
+  background: #364356;
+  color: #fff;
+  box-shadow: inset 0 1px #ffffff20;
+}
+.roster-switch button:hover {
+  color: white;
+}
+.habitat-controls {
+  min-width: 0;
+}
+.pet-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.pet-choice {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 8px;
+  min-height: 54px;
+  min-width: 0;
+  background: #202b3c;
+  border: 1px solid #ffffff1f;
+  border-radius: 11px;
+  color: #dfe9f4;
+  font: 600 15px/1.1 var(--font-pixel);
+  transition:
+    background 160ms ease,
+    transform 200ms var(--ease-out);
+}
+.pet-choice img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transition: transform 220ms var(--ease-out);
+}
+.pet-choice:hover {
+  background: #2a384c;
+}
+.pet-choice:hover img {
+  transform: translateY(-2px);
+}
+.pet-choice:active {
+  transform: scale(0.97);
+}
+.pet-choice[aria-pressed='true'] {
+  color: var(--pocket-color);
+}
+.choice-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--pocket-color);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--pocket-color) 13%, #172333);
+  pointer-events: none;
+}
+.pet-interaction-hint {
+  margin-top: 8px;
+  color: #b6c5d5;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.avengers-picker {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.avengers-picker .pet-choice {
+  flex-direction: column;
+  gap: 2px;
+  font: 600 12px/1.1 var(--font-sans);
+  padding: 5px 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion-paused='false'] .hero-copy {
+    animation: hero-arrive 520ms var(--ease-out) both;
+  }
+  [data-motion-paused='false'] .hero h1 > span,
+  [data-motion-paused='false'] .hero-eyebrow {
+    transition: color 320ms ease;
+  }
+  [data-motion-paused='false'] .hero-demo span {
+    transition:
+      background 220ms ease,
+      transform 220ms ease;
+  }
+  [data-motion-paused='false'] .hero-demo:hover span {
+    background: #ffffff18;
+    transform: scale(1.08);
+  }
+}
+@keyframes hero-arrive {
+  from {
+    opacity: 0.6;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 760px) {
+  .hero-stage {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .hero-copy {
+    width: auto;
+    align-self: stretch;
+    margin: 0;
+    padding: 34px 6% 0;
+  }
+  .hero h1 {
+    font-size: clamp(46px, 14vw, 80px);
+    margin: 14px 0;
+  }
+  .hero-habitat {
+    position: relative;
+    width: 100%;
+    height: clamp(230px, 53vw, 330px);
+    margin-top: 8px;
+  }
+  .hero-habitat::after {
+    background:
+      linear-gradient(var(--night), transparent 28%),
+      linear-gradient(0deg, #08121c88, transparent 20%);
+  }
+  .habitat-location {
+    right: 6%;
+    bottom: 10px;
+  }
+  .habitat-dock {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding-block: 16px;
+  }
+  .dock-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dock-heading h2 {
+    margin: 0;
+  }
+  .pet-choice {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 3px;
+  }
+  .avengers-picker {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.habitat-scene {
+  position: relative;
+  aspect-ratio: 1.49;
+  isolation: isolate;
+  overflow: hidden;
+  background: #10101c;
+}
+.habitat-world,
+.habitat-layer {
+  position: absolute;
+  inset: 0;
+}
+.habitat-layer[aria-hidden='true'] {
+  pointer-events: none;
+}
+.habitat-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.habitat-layer[data-habitat='tidepool'] .habitat-ground-shadow {
+  display: none;
+}
+.habitat-ground-shadow {
+  position: absolute;
+  bottom: 26%;
+  left: 41%;
+  width: 18%;
+  height: 3%;
+  background: #100e0c60;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.habitat-pet {
+  position: absolute;
+  bottom: 24%;
+  aspect-ratio: 1;
+}
+.habitat-pet[data-companion='ember'] {
+  bottom: 22%;
+}
+.habitat-pet[data-companion='moon'] {
+  bottom: 21%;
+}
+.habitat-pet[data-companion='blue-jelly'] {
+  bottom: 29%;
+}
+.main-pet {
+  width: 100%;
+  height: 100%;
+}
+.main-pet .living-pet-button > canvas {
+  filter: none;
+}
+.main-pet .living-pet-button {
+  cursor: default;
+}
+.main-pet .living-pet[data-draggable='true'] .living-pet-button {
+  touch-action: pan-y;
+}
+.main-pet .living-pet[data-engaged='true'] .living-pet-button {
+  cursor: grab;
+}
+.main-pet .living-pet[data-dragging='true'] .living-pet-button {
+  cursor: grabbing;
+}
+.habitat-preloads {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.habitat-scenery {
+  position: absolute;
+  inset: -9px -13px;
+  pointer-events: none;
+}
+
+.pet-choice::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.56;
+  background:
+    linear-gradient(90deg, #131f2ee0 5%, #131f2e9a 70%),
+    url('/habitat/companion-strips.webp') center var(--habitat-row) / 100% 1100%
+      no-repeat;
+  pointer-events: none;
+}
+.pet-choice .choice-indicator {
+  background: color-mix(in srgb, var(--pocket-color) 13%, transparent);
+  box-shadow: inset 0 0 0 1px #101b2b;
+}
+.pet-choice-name {
+  text-shadow: 0 1px 4px #111;
+}
+
+.habitat-lightshafts {
+  position: absolute;
+  inset: -16px -38px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    113deg,
+    transparent 31%,
+    var(--pocket-color) 40%,
+    transparent 45%,
+    transparent 51%,
+    var(--pocket-color) 55%,
+    transparent 59%
+  );
+  mask-image: linear-gradient(170deg, #000, transparent 73%);
+  opacity: 0.16;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion-paused='false']
+    .habitat-layer[aria-hidden='false']
+    .habitat-background {
+    animation: habitat-arrive 950ms cubic-bezier(0.19, 1, 0.22, 1) both;
+  }
+}
+@keyframes habitat-arrive {
+  from {
+    transform: scale(1.095) translateY(1.4%);
+  }
+  to {
+    transform: none;
+  }
+}

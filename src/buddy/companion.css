@@ -1,0 +1,764 @@
+.buddy-surface.companion-sheet {
+  --ink: color-mix(in srgb, var(--pocket-color) 16%, white);
+  --muted: color-mix(in srgb, var(--pocket-color) 27%, #c1c5cc);
+  --surface: var(--pocket-base);
+  --raised: color-mix(in srgb, var(--pocket-color) 13%, var(--surface));
+  --line: color-mix(in srgb, var(--pocket-trim) 41%, var(--surface));
+  --peach: var(--pocket-color);
+  --accent: var(--pocket-color);
+  --action-ink: #15191c;
+  --recess: color-mix(in srgb, var(--surface) 73%, black);
+  --pocket-highlight: color-mix(
+    in srgb,
+    var(--pocket-color) 26%,
+    var(--surface)
+  );
+  position: absolute;
+  /* Insets and radius match hits_pocket() in Rust. */
+  inset: 10px 10px 76px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(150deg, var(--surface), var(--recess));
+  box-shadow:
+    0 8px 18px #160a0770,
+    inset 0 1px #ffffff15;
+  transform-origin: calc(100% - 100px) 100%;
+  opacity: 0;
+  transform: translateY(8px) scale(0.955);
+  visibility: hidden;
+  transition:
+    transform 180ms var(--ease-out),
+    opacity 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    visibility 0s 180ms;
+  z-index: 4;
+}
+.companion-sheet::before,
+.companion-sheet::after {
+  content: '';
+  position: absolute;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
+.companion-sheet::before {
+  right: 68px;
+  bottom: -12px;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.companion-sheet::after {
+  right: 78px;
+  bottom: -19px;
+  width: 5px;
+  height: 5px;
+  border-radius: 2px;
+}
+.companion-open .companion-sheet {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 340ms var(--ease-out),
+    opacity 260ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    visibility 0s;
+}
+.companion-open.pouch-catching .companion-sheet {
+  border-color: var(--accent);
+}
+.companion-open .companion-sheet::before,
+.companion-open .companion-sheet::after {
+  animation: pane-enter 250ms var(--ease-out) both;
+}
+.companion-open .companion-sheet::after {
+  animation-delay: 35ms;
+}
+.companion-sheet svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.buddy-surface .pocket-bar {
+  display: grid;
+  padding: 6px 9px;
+  gap: 5px;
+  border-bottom: 1px solid var(--line);
+}
+.buddy-surface .pocket-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.buddy-surface .pocket-portrait {
+  display: block;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--raised);
+  image-rendering: pixelated;
+}
+.buddy-surface .pocket-title {
+  flex: 1;
+  margin: 0;
+  font: 600 17px/1 var(--pixel-font);
+}
+.buddy-surface .pocket-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 0;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--recess);
+}
+.buddy-surface .pocket-tab-indicator {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / 4);
+  border-radius: 6px;
+  border: 1px solid var(--pocket-trim);
+  background: linear-gradient(160deg, var(--pocket-highlight), var(--raised));
+  box-shadow: inset 0 1px #ffffff24;
+  transform: translateX(var(--tab-offset, 0%));
+  transition: transform 330ms var(--ease-out);
+  pointer-events: none;
+  z-index: -1;
+}
+.buddy-surface .pocket-tab,
+.buddy-surface .pocket-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.buddy-surface .pocket-close {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+}
+.buddy-surface .pocket-close svg {
+  width: 11px;
+  height: 11px;
+}
+.buddy-surface .pocket-tab {
+  position: relative;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 32px;
+  padding: 2px;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.buddy-surface .pocket-tab svg {
+  width: 12px;
+  height: 12px;
+}
+.buddy-surface .pocket-tab:focus-visible {
+  outline-offset: -2px;
+}
+.buddy-surface .pocket-tab:hover,
+.buddy-surface .pocket-close:hover {
+  background: #ffffff0c;
+  color: var(--ink);
+}
+.buddy-surface .pocket-tab[aria-selected='true'] {
+  color: var(--peach);
+}
+.buddy-surface .pocket-tab.has-activity::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--peach);
+}
+.buddy-surface .pocket-body {
+  padding: 8px 9px;
+  overflow: hidden auto;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  border-radius: 0 0 9px 9px;
+}
+.buddy-surface .pocket-body h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.buddy-surface .pocket-body input {
+  user-select: text;
+}
+.buddy-surface .pocket-body input:focus-visible {
+  outline-offset: -2px;
+}
+.companion-sheet .panel-notice {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+}
+.buddy-surface .focus-card {
+  padding: 6px 8px 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+}
+.buddy-surface .focus-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.buddy-surface .focus-readout .focus-phase {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+}
+.buddy-surface .focus-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 650;
+}
+.buddy-surface .focus-status::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+}
+.buddy-surface .focus-clock {
+  font: 550 clamp(32px, 14vw, 42px) / 1 var(--pixel-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  color: var(--peach);
+  text-shadow: 0 2px 5px #0008;
+}
+.buddy-surface [data-state='running'] {
+  --timer-accent: var(--peach);
+}
+.buddy-surface [data-phase='break'] {
+  --timer-accent: #c3dba8;
+}
+.buddy-surface [data-state='running'] .focus-status,
+.buddy-surface [data-phase='break'] .focus-status,
+.buddy-surface [data-phase='break'] .focus-clock {
+  color: var(--timer-accent);
+}
+.buddy-surface .focus-track {
+  margin-top: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--recess);
+  overflow: hidden;
+}
+.buddy-surface .focus-track > div {
+  width: 100%;
+  height: 100%;
+  background: var(--timer-accent, var(--peach));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1s linear;
+}
+.buddy-surface [data-state='ready'] .focus-track > div {
+  transition: transform 260ms var(--ease-out);
+}
+.buddy-surface .focus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.buddy-surface .focus-actions button {
+  min-height: 29px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.buddy-surface .focus-actions .session-toggle {
+  flex: 1;
+  background: var(--peach);
+  border-color: var(--peach);
+  color: var(--action-ink);
+  font-weight: 700;
+  box-shadow: inset 0 1px #fff7;
+}
+.buddy-surface .focus-actions .session-toggle:hover {
+  background: color-mix(in srgb, var(--peach), white 30%);
+}
+.buddy-surface .focus-actions .focus-tasks-button {
+  color: var(--peach);
+}
+.buddy-surface .focus-tasks-button.has-reminder {
+  border-color: var(--pocket-trim);
+}
+.buddy-surface .focus-actions button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.buddy-surface .focus-actions button:active:not(:disabled),
+.buddy-surface .pocket-tab:active {
+  transform: scale(0.975);
+}
+.companion-open .pocket-body > [role='tabpanel']:not([hidden]) {
+  animation: pane-enter 260ms var(--ease-out) both;
+}
+.companion-open .focus-timer:not([hidden]),
+.companion-open .pocket-tasks:not([hidden]),
+.companion-open .pocket-today:not([hidden]) {
+  animation: pane-enter 240ms var(--ease-out) both;
+}
+.buddy-surface .focus-save-warning {
+  color: var(--peach);
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+.buddy-surface .today-list {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 5px 0;
+  list-style: none;
+}
+.buddy-surface .today-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.buddy-surface .task-heading,
+.buddy-surface .task-form,
+.buddy-surface .task-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.buddy-surface .task-heading,
+.buddy-surface .task-form {
+  margin-bottom: 6px;
+}
+.buddy-surface .task-count {
+  color: var(--muted);
+  font-size: 10px;
+  margin-right: auto;
+}
+.buddy-surface .task-button,
+.buddy-surface .task-input {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--ink);
+  min-height: 24px;
+  padding: 3px 6px;
+  font-size: 10px;
+}
+.buddy-surface .task-button {
+  flex: none;
+}
+.buddy-surface .task-button:hover:not(:disabled) {
+  border-color: var(--pocket-trim);
+  color: var(--peach);
+}
+.buddy-surface .task-input {
+  min-width: 0;
+  flex: 1;
+  font-size: 11px;
+  background: var(--surface);
+}
+.buddy-surface .task-form button,
+.buddy-surface .task-focus-button {
+  color: var(--peach);
+}
+.buddy-surface .task-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.buddy-surface .task-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid #ffffff13;
+  border-radius: 7px;
+  background: var(--surface);
+}
+.buddy-surface .task-row.is-current {
+  border-color: var(--pocket-trim);
+}
+.buddy-surface .task-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.buddy-surface .task-label input {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--peach);
+}
+.buddy-surface .task-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.buddy-surface .task-copy small,
+.buddy-surface .task-copy time,
+.buddy-surface .task-empty,
+.buddy-surface .task-completed,
+.buddy-surface .task-notice {
+  color: var(--muted);
+  font-size: 10px;
+}
+.buddy-surface .task-row.is-completed .task-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.buddy-surface .task-completed {
+  margin-top: 6px;
+}
+.buddy-surface .task-completed summary {
+  cursor: pointer;
+  padding-block: 3px;
+}
+.buddy-surface .task-empty,
+.buddy-surface .task-notice p {
+  margin: 4px 0;
+}
+.buddy-surface .task-notice {
+  justify-content: space-between;
+  margin-bottom: 5px;
+  color: var(--peach);
+}
+.buddy-surface .task-row-actions {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+.buddy-surface .due-reminders {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.buddy-surface .task-reminder,
+.buddy-surface .reminder-editor {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--recess);
+}
+.buddy-surface .reminder-editor {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.buddy-surface .reminder-caption {
+  color: var(--peach);
+  font-size: 10px;
+}
+.buddy-surface .reminder-task-title {
+  margin: 2px 0 4px;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.buddy-surface .reminder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.buddy-surface .clip-task-button {
+  color: var(--peach);
+}
+.buddy-surface .water-visit {
+  padding: 8px;
+  border: 1px solid #486979;
+  border-radius: 8px;
+  background: linear-gradient(125deg, #192a33, #141819 80%);
+}
+.companion-open .water-visit:not([hidden]) {
+  animation: pane-enter 240ms var(--ease-out) both;
+}
+.buddy-surface .water-visit-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #cbf0ff;
+}
+.buddy-surface .water-visit-heading svg {
+  color: #95dcf7;
+}
+.buddy-surface .water-visit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.buddy-surface .water-visit-actions .water-drank {
+  border-color: #95dcf7;
+  background: #bceaff;
+  color: #172731;
+  font-weight: 700;
+}
+.companion-sheet .clipboard-tools,
+.companion-sheet .section-heading {
+  margin-bottom: 7px;
+}
+.companion-sheet .clipboard-title {
+  display: grid;
+  gap: 2px;
+}
+.companion-sheet .section-heading .text-button {
+  align-self: start;
+  padding: 4px;
+  max-width: 46%;
+}
+.companion-sheet .search-box {
+  padding: 0 7px;
+  transition: border-color 200ms var(--ease-out);
+}
+.companion-sheet .search-box:focus-within {
+  border-color: var(--pocket-trim);
+}
+.companion-sheet .search-mark {
+  margin-right: 4px;
+  font-size: 16px;
+}
+.companion-sheet .search-box input {
+  padding: 6px 0;
+  font-size: 11px;
+}
+.companion-sheet .filter-button {
+  padding: 4px 7px;
+  font-size: 10px;
+}
+.companion-sheet .clip-text {
+  margin: 4px 0 5px;
+  line-height: 1.35;
+}
+.companion-sheet .clip-list,
+.companion-sheet .agent-sessions {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.companion-sheet .clip-actions,
+.companion-sheet .session-metrics {
+  flex-wrap: wrap;
+}
+.companion-sheet .agent-count {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+@media (max-width: 259px) {
+  .buddy-surface .pocket-bar,
+  .buddy-surface .pocket-body {
+    padding-inline: 7px;
+  }
+}
+.companion-sheet .empty-state,
+.companion-sheet .clip-item {
+  padding: 8px;
+}
+.companion-sheet .agent-session {
+  padding: 7px 8px;
+}
+.companion-open > .mood-label {
+  display: none;
+}
+.companion-open.ghosted canvas {
+  opacity: 1;
+}
+
+.buddy-surface .pouch-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.buddy-surface .pouch-count,
+.buddy-surface .pouch-empty {
+  color: var(--muted);
+  font-size: 11px;
+}
+.buddy-surface .pouch-empty {
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: 7px;
+  line-height: 1.4;
+}
+.buddy-surface .pouch-files {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.buddy-surface .pouch-file {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+.buddy-surface .pouch-file-handle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 1px;
+  cursor: grab;
+  touch-action: none;
+}
+.buddy-surface .pouch-file-handle:active {
+  cursor: grabbing;
+}
+.buddy-surface .pouch-file-handle svg {
+  color: var(--peach);
+}
+.buddy-surface .pouch-file-info {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-size: 11px;
+}
+.buddy-surface .pouch-file-info strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buddy-surface .pouch-file-info small {
+  color: var(--muted);
+}
+.buddy-surface .pouch-file-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.buddy-surface .pocket-bar,
+.buddy-surface .focus-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.buddy-surface .pocket-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--pocket-pattern);
+  mask-image: linear-gradient(100deg, transparent 25%, #000a 77%, black);
+}
+.buddy-surface .focus-card {
+  background: var(--surface);
+  border-color: var(--pocket-highlight);
+  border-inline-start: 2px solid var(--pocket-trim);
+}
+.buddy-surface .focus-clock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.buddy-surface .pocket-ability {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  min-height: 24px;
+  line-height: 1.2;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--accent);
+}
+.buddy-surface .pocket-ability:hover {
+  border-color: var(--accent);
+}
+
+.companion-sheet .focus-card::after {
+  opacity: 0.65;
+}
+.buddy-surface .pocket-ability {
+  background: var(--recess);
+  border-color: var(--pocket-highlight);
+}
+.buddy-surface .focus-status::before {
+  border-radius: 50%;
+}
+.buddy-surface .pocket-portrait {
+  box-shadow: inset 0 1px #ffffff24;
+}
+.buddy-surface .focus-actions button {
+  transition:
+    background 140ms ease,
+    transform 160ms var(--ease-out);
+}
+.buddy-surface .pocket-tab svg {
+  transition: transform 200ms var(--ease-out);
+}
+.buddy-surface .pocket-tab[aria-selected='true'] svg {
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .companion-open [data-state='running'] .focus-status::before {
+    animation: focus-beat 2.5s ease-in-out infinite;
+  }
+  .companion-open [data-state='running'] .focus-card {
+    border-inline-start-color: var(--timer-accent);
+  }
+}
+@keyframes focus-beat {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
