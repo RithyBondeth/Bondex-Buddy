@@ -1,12 +1,19 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { button, element, errorMessage, type Announce } from '../buddy/dom';
-import { canEquip, canWear, freshProgress } from '../engine/progress';
+import {
+  canEquip,
+  canWear,
+  freshProgress,
+  type PocketSizeMode,
+  type ToolVisibility,
+} from '../engine/progress';
 import {
   companionNames,
   isCompanion,
   type CompanionId,
 } from '../engine/companions';
+import { companionArt } from '../rendering/companion-art';
 import { WATER_INTERVALS, isWaterInterval } from '../engine/water';
 import type { HabitatChange, HabitatSettings } from '../platform/settings';
 import {
@@ -36,7 +43,7 @@ export function settingSwitch() {
   return input;
 }
 
-function settingSelect(options: [string, string][]) {
+export function settingSelect(options: [string, string][]) {
   const select = element('select', 'setting-select');
   select.disabled = true;
   for (const [value, text] of options) select.add(new Option(text, value));
@@ -54,8 +61,34 @@ export function habitatSettings(
   onCompanion: (id: CompanionId) => void,
 ) {
   const section = element('div', 'settings-pane');
-  const appearance = settingsGroup('Appearance');
-  const companion = settingSelect(Object.entries(companionNames));
+  const appearance = settingsGroup('Companion & Appearance');
+
+  // Visual companion picker grid
+  const companionGrid = element('div', 'companion-picker');
+  companionGrid.setAttribute('role', 'radiogroup');
+  companionGrid.setAttribute('aria-label', 'Desktop companion');
+  const companionCards = new Map<CompanionId, HTMLButtonElement>();
+  for (const [id, name] of Object.entries(companionNames) as [
+    CompanionId,
+    string,
+  ][]) {
+    const card = button('', 'companion-card');
+    card.dataset.pocketTheme = id;
+    card.setAttribute('role', 'radio');
+    card.setAttribute('aria-checked', 'false');
+    card.disabled = true;
+    const img = element('img');
+    img.src = companionArt[id];
+    img.alt = '';
+    img.width = img.height = 28;
+    card.append(img, element('span', '', name));
+    card.addEventListener('click', () => {
+      if (isCompanion(id)) void change({ setting: 'companion', value: id });
+    });
+    companionGrid.append(card);
+    companionCards.set(id, card);
+  }
+
   const decor = settingSelect([
     ['none', 'Bare desk'],
     ['plant', 'Plant · 1 focus'],
@@ -72,11 +105,61 @@ export function habitatSettings(
   ]);
   const progressNote = element('p', 'settings-note');
   appearance.append(
-    settingRow('Desktop companion', companion),
+    companionGrid,
     settingRow('Desk decor', decor),
     settingRow('Outfit', outfit),
     settingRow('Lighting', lighting),
     progressNote,
+  );
+
+  // Modular Toolkit & Pocket Layout (inspired by Vorssaint's "use only what you want")
+  const toolkit = settingsGroup('Pocket & Modular Tools');
+  const pocketSize = settingSelect([
+    ['compact', 'Compact'],
+    ['spacious', 'Spacious'],
+  ]);
+  const keepAwakeFocus = settingSwitch();
+  const toolClipboard = settingSwitch();
+  const toolFiles = settingSwitch();
+  const toolNotes = settingSwitch();
+  const toolAgents = settingSwitch();
+  const toolSystem = settingSwitch();
+  toolkit.append(
+    settingRow(
+      'Pocket size',
+      pocketSize,
+      'Choose a compact bubble or a wider workspace.',
+    ),
+    settingRow(
+      'Keep Awake during Focus',
+      keepAwakeFocus,
+      'Prevent display sleep automatically while a focus session runs.',
+    ),
+    settingRow(
+      'Clipboard tab',
+      toolClipboard,
+      'Search, pin, and clean copied links.',
+    ),
+    settingRow(
+      'Files tab',
+      toolFiles,
+      'Drop temporary files and drag copies back out.',
+    ),
+    settingRow(
+      'Scratchpad tab',
+      toolNotes,
+      'Multi-tab autosaved Markdown notes.',
+    ),
+    settingRow(
+      'Agents tab',
+      toolAgents,
+      'Live status, tokens, and handoffs for coding agents.',
+    ),
+    settingRow(
+      'System & tools tab',
+      toolSystem,
+      'CPU/RAM/Disk vitals, Keep Awake, Ports, and Snippets.',
+    ),
   );
 
   const behavior = settingsGroup('Behavior');
@@ -154,22 +237,30 @@ export function habitatSettings(
   const loginHint = loginRow.querySelector('small')!;
   if (!isTauri()) loginHint.textContent = 'Desktop app only.';
   startup.append(loginRow);
-  section.append(appearance, behavior, focus, water, startup);
+  section.append(appearance, toolkit, behavior, focus, water, startup);
 
-  const controls = [
-    companion,
-    decor,
-    outfit,
-    lighting,
-    roam,
-    ghost,
-    sound,
-    presets,
-    focusMinutes,
-    breakMinutes,
-    waterMinutes,
-    previewWater,
-  ];
+  const controls: (HTMLInputElement | HTMLSelectElement | HTMLButtonElement)[] =
+    [
+      ...companionCards.values(),
+      decor,
+      outfit,
+      lighting,
+      pocketSize,
+      keepAwakeFocus,
+      toolClipboard,
+      toolFiles,
+      toolNotes,
+      toolAgents,
+      toolSystem,
+      roam,
+      ghost,
+      sound,
+      presets,
+      focusMinutes,
+      breakMinutes,
+      waterMinutes,
+      previewWater,
+    ];
   let latest: HabitatSettings | null = null;
   let revision = 0;
   let pending: ReturnType<typeof setTimeout> | undefined;
@@ -180,6 +271,11 @@ export function habitatSettings(
     latest = snapshot;
     clearTimeout(pending);
     for (const control of controls) control.disabled = false;
+    for (const [id, card] of companionCards) {
+      const selected = id === snapshot.progress.companion;
+      card.setAttribute('aria-checked', String(selected));
+      card.classList.toggle('is-selected', selected);
+    }
     for (const option of decor.options)
       option.disabled = !canEquip(
         snapshot.progress,
@@ -191,10 +287,17 @@ export function habitatSettings(
         option.value as HabitatSettings['progress']['outfit'],
       );
     decor.value = snapshot.progress.decor;
-    companion.value = snapshot.progress.companion;
     onCompanion(snapshot.progress.companion);
     outfit.value = snapshot.progress.outfit;
     lighting.value = snapshot.progress.lighting;
+    pocketSize.value = snapshot.progress.pocketSize ?? 'compact';
+    keepAwakeFocus.checked = Boolean(snapshot.progress.keepAwakeFocus);
+    const tools = snapshot.progress.tools ?? freshProgress().tools;
+    toolClipboard.checked = tools.clipboard;
+    toolFiles.checked = tools.files;
+    toolNotes.checked = tools.notes;
+    toolAgents.checked = tools.agents;
+    toolSystem.checked = tools.system;
     ghost.checked = snapshot.progress.ghost;
     roam.checked = snapshot.progress.roaming;
     sound.checked = snapshot.sound;
@@ -258,10 +361,6 @@ export function habitatSettings(
       loginHint.textContent = 'Available in the installed app.';
   }
 
-  companion.addEventListener('change', () => {
-    if (isCompanion(companion.value))
-      void change({ setting: 'companion', value: companion.value });
-  });
   decor.addEventListener(
     'change',
     () =>
@@ -286,6 +385,40 @@ export function habitatSettings(
         value: lighting.value === 'day' ? 'day' : 'auto',
       }),
   );
+  pocketSize.addEventListener(
+    'change',
+    () =>
+      void change({
+        setting: 'pocketSize',
+        value: (pocketSize.value === 'spacious'
+          ? 'spacious'
+          : 'compact') as PocketSizeMode,
+      }),
+  );
+  keepAwakeFocus.addEventListener(
+    'change',
+    () =>
+      void change({ setting: 'keepAwakeFocus', value: keepAwakeFocus.checked }),
+  );
+  const emitTools = () => {
+    const value: ToolVisibility = {
+      clipboard: toolClipboard.checked,
+      files: toolFiles.checked,
+      notes: toolNotes.checked,
+      agents: toolAgents.checked,
+      system: toolSystem.checked,
+    };
+    void change({ setting: 'tools', value });
+  };
+  for (const toggle of [
+    toolClipboard,
+    toolFiles,
+    toolNotes,
+    toolAgents,
+    toolSystem,
+  ]) {
+    toggle.addEventListener('change', emitTools);
+  }
   waterMinutes.addEventListener('change', () => {
     const value = Number(waterMinutes.value);
     if (isWaterInterval(value)) void change({ setting: 'waterMinutes', value });

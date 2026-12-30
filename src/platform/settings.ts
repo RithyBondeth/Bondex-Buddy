@@ -19,6 +19,9 @@ type Preferences = Pick<
   | 'waterMinutes'
   | 'roaming'
   | 'focusPreset'
+  | 'pocketSize'
+  | 'keepAwakeFocus'
+  | 'tools'
 > & {
   sound: boolean;
   waterPreview: true;

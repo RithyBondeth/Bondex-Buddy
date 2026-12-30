@@ -7,9 +7,12 @@ mod panel;
 mod placement;
 mod pouch;
 mod roaming;
+mod scratchpad;
 mod settings;
 mod shell;
+mod snippets;
 mod storage;
+mod system;
 mod tray;
 
 use tauri::{Emitter, Manager};
@@ -39,6 +42,9 @@ pub fn run() {
         .manage(pouch::PouchState::default())
         .manage(panel::PanelState::default())
         .manage(settings::SettingsState::default())
+        .manage(system::SystemState::default())
+        .manage(scratchpad::ScratchpadState::default())
+        .manage(snippets::SnippetsState::default())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -46,6 +52,7 @@ pub fn run() {
         ))
         .invoke_handler(tauri::generate_handler![
             panel::set_companion_open,
+            settings::open_settings,
             settings::read_habitat_settings,
             settings::publish_habitat_settings,
             settings::change_habitat_setting,
@@ -54,11 +61,22 @@ pub fn run() {
             clipboard::clipboard_snapshot,
             clipboard::clipboard_capture_status,
             clipboard::set_clipboard_capture,
+            clipboard::set_clipboard_options,
             clipboard::clipboard_edit,
             clipboard::clipboard_copy,
             pouch::pouch_files,
             pouch::pouch_edit,
             pouch::pouch_drag,
+            scratchpad::scratchpad_load,
+            scratchpad::scratchpad_save,
+            snippets::snippets_list,
+            snippets::snippets_save,
+            snippets::copy_text,
+            system::system_vitals,
+            system::keep_awake_status,
+            system::set_keep_awake,
+            system::listening_ports,
+            system::kill_port_process,
             agents::agent_snapshot,
             agents::agent_handoff,
             agents::agent_connections,
@@ -95,6 +113,7 @@ pub fn run() {
             tray::setup(app)?;
             clipboard::start(app.handle())?;
             pouch::start(app.handle());
+            system::start(app.handle());
             native_check::setup(app)?;
             let window = app
                 .get_webview_window("main")

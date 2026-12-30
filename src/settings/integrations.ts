@@ -6,15 +6,32 @@ import {
   disconnectedAgents,
   type AgentSnapshot,
 } from '../buddy/model';
-import { settingRow, settingSwitch, settingsGroup } from './habitat';
+import {
+  settingRow,
+  settingSelect,
+  settingSwitch,
+  settingsGroup,
+} from './habitat';
 
-type CaptureStatus = { enabled: boolean; error: string | null };
+type CaptureStatus = {
+  enabled: boolean;
+  autoCleanUrls: boolean;
+  autoClearMinutes: number;
+  error: string | null;
+};
 
 export function integrationSettings(announce: Announce) {
   const native = isTauri();
   const section = element('div', 'settings-pane');
   const clipboard = settingsGroup('Clipboard');
   const capture = settingSwitch();
+  const autoCleanUrls = settingSwitch();
+  const autoClearMinutes = settingSelect([
+    ['0', 'Off'],
+    ['2', 'After 2 min'],
+    ['5', 'After 5 min'],
+    ['15', 'After 15 min'],
+  ]);
   const captureError = element('p', 'inline-error');
   captureError.hidden = true;
   clipboard.append(
@@ -22,6 +39,16 @@ export function integrationSettings(announce: Announce) {
       'Clipboard capture',
       capture,
       'Collects new text you copy. Only pinned clips stay after you quit.',
+    ),
+    settingRow(
+      'Auto-clean copied URLs',
+      autoCleanUrls,
+      'Automatically strips utm_*, fbclid, gclid, si, and tracking params.',
+    ),
+    settingRow(
+      'Auto-clear system clipboard',
+      autoClearMinutes,
+      'Clears the OS clipboard after inactivity while keeping your pinned clips.',
     ),
     captureError,
   );
@@ -51,7 +78,11 @@ export function integrationSettings(announce: Announce) {
 
   function renderCapture(state: CaptureStatus) {
     capture.checked = state.enabled;
+    autoCleanUrls.checked = state.autoCleanUrls;
+    autoClearMinutes.value = String(state.autoClearMinutes ?? 0);
     capture.disabled = !native;
+    autoCleanUrls.disabled = !native;
+    autoClearMinutes.disabled = !native;
     captureError.textContent = state.error;
     captureError.hidden = !state.error;
   }
@@ -184,6 +215,37 @@ export function integrationSettings(announce: Announce) {
       clipboardBusy = false;
     }
   });
+
+  async function updateClipboardOptions() {
+    const prevClean = autoCleanUrls.checked;
+    const minutes = Number(autoClearMinutes.value);
+    clipboardBusy = true;
+    autoCleanUrls.disabled = true;
+    autoClearMinutes.disabled = true;
+    try {
+      renderCapture(
+        await invoke<CaptureStatus>('set_clipboard_options', {
+          autoCleanUrls: prevClean,
+          autoClearMinutes: minutes,
+        }),
+      );
+    } catch (error) {
+      announce(errorMessage(error), true);
+      await refreshClipboard().catch(() => {});
+    } finally {
+      clipboardBusy = false;
+      if (native) {
+        autoCleanUrls.disabled = false;
+        autoClearMinutes.disabled = false;
+      }
+    }
+  }
+
+  autoCleanUrls.addEventListener('change', () => void updateClipboardOptions());
+  autoClearMinutes.addEventListener(
+    'change',
+    () => void updateClipboardOptions(),
+  );
 
   if (!native) renderConnections(disconnectedAgents);
 

@@ -7,9 +7,64 @@ export interface Clip {
 
 export interface ClipboardSnapshot {
   enabled: boolean;
+  autoCleanUrls: boolean;
+  autoClearMinutes: number;
   entries: Clip[];
   error: string | null;
   revision: number;
+}
+
+export interface KeepAwakeStatus {
+  active: boolean;
+  indefinite: boolean;
+  remainingMs: number | null;
+}
+
+export interface SystemVitals {
+  cpuPercent: number | null;
+  cpuCores: number;
+  memoryUsedBytes: number | null;
+  memoryTotalBytes: number | null;
+  memoryPercent: number | null;
+  diskFreeBytes: number | null;
+  diskTotalBytes: number | null;
+  diskUsedPercent: number | null;
+  batteryPercent: number | null;
+  batteryCharging: boolean | null;
+  batterySource: string | null;
+  localIp: string | null;
+  uptimeSeconds: number | null;
+  awake: KeepAwakeStatus;
+  sampledAtMs: number;
+}
+
+export interface PortEntry {
+  pid: number;
+  process: string;
+  port: number;
+  address: string;
+  own: boolean;
+}
+
+export interface NoteTab {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: number;
+}
+
+export interface ScratchpadData {
+  version: 1;
+  activeId: string;
+  notes: NoteTab[];
+}
+
+export interface Snippet {
+  id: string;
+  title: string;
+  trigger: string;
+  body: string;
+  updatedAt: number;
 }
 
 export const agentNames = {

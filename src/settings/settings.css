@@ -37,9 +37,68 @@
   box-shadow: inset 0 1px #ffffff0b;
 }
 .settings-group h2 {
-  margin: 0 0 4px;
+  margin: 0 0 8px;
   font: 600 20px/1.2 var(--pixel-font);
   color: #d9f4ed;
+}
+.companion-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.companion-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 68px;
+  padding: 8px 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--pocket-base, var(--surface)) 86%, white 6%),
+    var(--pocket-base, var(--surface))
+  );
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: inset 0 1px #ffffff14;
+  transition:
+    transform 220ms var(--ease-spring),
+    border-color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out);
+}
+.companion-card img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transition: transform 240ms var(--ease-spring);
+}
+.companion-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--pocket-color, var(--accent));
+}
+.companion-card:hover:not(:disabled) img {
+  transform: scale(1.1);
+}
+.companion-card.is-selected {
+  border-color: var(--pocket-color, var(--accent));
+  color: var(--pocket-color, var(--accent));
+  box-shadow:
+    0 0 0 1px var(--pocket-color, var(--accent)),
+    0 6px 16px color-mix(in srgb, var(--pocket-color, #000) 24%, transparent),
+    inset 0 1px #ffffff28;
+}
+.companion-card:active:not(:disabled) {
+  transform: scale(0.96);
 }
 .water-preview-button {
   margin: 7px 0 9px;

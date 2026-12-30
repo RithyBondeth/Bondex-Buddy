@@ -1,6 +1,7 @@
 import {
   addPreviewClips,
   copyClip,
+  copyPlainText,
   editClipboard,
   native,
   readClipboard,
@@ -13,6 +14,7 @@ import {
   type Announce,
 } from './dom';
 import { relativeTime, selectClips, type ClipboardSnapshot } from './model';
+import { cleanTrackingUrl } from '../engine/tools';
 
 export function clipboardView(
   announce: Announce,
@@ -69,7 +71,16 @@ export function clipboardView(
     problem.textContent = snapshot.error;
     problem.hidden = !snapshot.error;
     const entries = selectClips(snapshot.entries, search.value, onlyPinned);
-    count.textContent = `${entries.length} ${onlyPinned ? 'pinned ' : ''}clip${entries.length === 1 ? '' : 's'}${snapshot.enabled ? ' · Capturing' : ' · Capture paused'}`;
+    const extras = [
+      snapshot.enabled ? 'Capturing' : 'Capture paused',
+      snapshot.autoCleanUrls ? 'Clean URLs' : '',
+      snapshot.autoClearMinutes
+        ? `Auto-clear ${snapshot.autoClearMinutes}m`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    count.textContent = `${entries.length} ${onlyPinned ? 'pinned ' : ''}clip${entries.length === 1 ? '' : 's'} · ${extras}`;
     count.classList.toggle('is-capturing', snapshot.enabled);
     clear.disabled = !snapshot.entries.length || busy;
     const key = JSON.stringify([snapshot.revision, search.value, onlyPinned]);
@@ -80,6 +91,8 @@ export function clipboardView(
       ? (document.activeElement as HTMLElement).dataset.action
       : undefined;
     const nodes = entries.map((entry) => {
+      const cleanedUrl = cleanTrackingUrl(entry.text);
+      const isUrl = /^https?:\/\/\S+$/.test(entry.text.trim());
       const item = element('article', 'clip-item');
       const top = element('div', 'clip-top');
       top.append(
@@ -88,9 +101,13 @@ export function clipboardView(
           'clip-kind',
           entry.pinned
             ? '◆ PINNED'
-            : entry.text.includes('\n')
-              ? 'TEXT NOTE'
-              : 'TEXT',
+            : cleanedUrl
+              ? 'TRACKED URL'
+              : isUrl
+                ? 'URL'
+                : entry.text.includes('\n')
+                  ? 'TEXT NOTE'
+                  : 'TEXT',
         ),
       );
       const time = element('time', '', relativeTime(entry.copiedAt));
@@ -106,9 +123,30 @@ export function clipboardView(
         () =>
           void run(async () => {
             await copyClip(entry.id);
+            copy.textContent = 'Copied ✓';
+            copy.classList.add('is-copied');
+            setTimeout(() => {
+              copy.textContent = 'Copy';
+              copy.classList.remove('is-copied');
+            }, 1100);
             announce('Copied. Ready to paste.');
           }),
       );
+      actions.append(copy);
+      if (cleanedUrl) {
+        const clean = button('Clean URL', 'text-button clip-clean-button');
+        clean.dataset.action = `clean-${entry.id}`;
+        clean.title = `Copy without tracking params: ${cleanedUrl}`;
+        clean.addEventListener(
+          'click',
+          () =>
+            void run(async () => {
+              await copyPlainText(cleanedUrl);
+              announce('Copied clean URL without tracking params.');
+            }),
+        );
+        actions.append(clean);
+      }
       const pin = button(entry.pinned ? 'Unpin' : 'Pin', 'text-button');
       pin.dataset.action = `pin-${entry.id}`;
       pin.setAttribute('aria-pressed', String(entry.pinned));
@@ -142,7 +180,7 @@ export function clipboardView(
             announce('Clip removed.');
           }),
       );
-      actions.append(copy, pin);
+      actions.append(pin);
       if (addTask) {
         const task = button('Task', 'text-button clip-task-button');
         task.dataset.action = `task-${entry.id}`;

@@ -11,6 +11,24 @@ import type { FocusDay } from './focus-day';
 
 export type Decor = 'none' | 'plant' | 'lantern';
 export type Outfit = 'none' | 'beanie' | 'scarf';
+export type PocketSizeMode = 'compact' | 'spacious';
+
+export interface ToolVisibility {
+  clipboard: boolean;
+  files: boolean;
+  notes: boolean;
+  agents: boolean;
+  system: boolean;
+}
+
+export const DEFAULT_TOOLS: ToolVisibility = {
+  clipboard: true,
+  files: true,
+  notes: true,
+  agents: true,
+  system: true,
+};
+
 interface ActiveFocus {
   timer: TimerCheckpoint;
   taskId: string | null;
@@ -30,6 +48,9 @@ export interface Progress {
   focusPreset: FocusPreset;
   activeFocus: ActiveFocus | null;
   focusDay: FocusDay | null;
+  pocketSize: PocketSizeMode;
+  keepAwakeFocus: boolean;
+  tools: ToolVisibility;
 }
 export const freshProgress = (): Progress => ({
   version: 3,
@@ -45,6 +66,9 @@ export const freshProgress = (): Progress => ({
   focusPreset: DEFAULT_FOCUS_PRESET,
   activeFocus: null,
   focusDay: null,
+  pocketSize: 'compact',
+  keepAwakeFocus: false,
+  tools: { ...DEFAULT_TOOLS },
 });
 export const unlockAt: Record<Decor, number> = {
   none: 0,
@@ -123,6 +147,19 @@ function decodeFocusDay(raw: unknown): FocusDay | null {
   return { day, total, byTask };
 }
 
+export function decodeTools(raw: unknown): ToolVisibility {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    return { ...DEFAULT_TOOLS };
+  const record = raw as Record<string, unknown>;
+  return {
+    clipboard: typeof record.clipboard === 'boolean' ? record.clipboard : true,
+    files: typeof record.files === 'boolean' ? record.files : true,
+    notes: typeof record.notes === 'boolean' ? record.notes : true,
+    agents: typeof record.agents === 'boolean' ? record.agents : true,
+    system: typeof record.system === 'boolean' ? record.system : true,
+  };
+}
+
 export function decodeProgress(raw: string | null): Progress {
   if (raw === null) return freshProgress();
   const data: unknown = JSON.parse(raw);
@@ -169,6 +206,10 @@ export function decodeProgress(raw: string | null): Progress {
     activeFocus:
       p.version === 3 ? decodeActiveFocus(p.activeFocus, tasks) : null,
     focusDay: p.version === 3 ? decodeFocusDay(p.focusDay) : null,
+    pocketSize: p.pocketSize === 'spacious' ? 'spacious' : 'compact',
+    keepAwakeFocus:
+      typeof p.keepAwakeFocus === 'boolean' ? p.keepAwakeFocus : false,
+    tools: decodeTools(p.tools),
   };
   if (!canEquip(result, result.decor)) result.decor = 'none';
   if (!canWear(result, result.outfit)) result.outfit = 'none';

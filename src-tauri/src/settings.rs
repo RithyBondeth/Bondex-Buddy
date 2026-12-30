@@ -39,6 +39,19 @@ pub enum HabitatChange {
     Sound(bool),
     WaterMinutes(u8),
     WaterPreview(bool),
+    PocketSize(String),
+    KeepAwakeFocus(bool),
+    Tools(ToolVisibility),
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolVisibility {
+    clipboard: bool,
+    files: bool,
+    notes: bool,
+    agents: bool,
+    system: bool,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -86,6 +99,12 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         window.set_focus()?;
     }
     Ok(())
+}
+
+#[tauri::command]
+pub fn open_settings(window: WebviewWindow) -> Result<(), String> {
+    crate::panel::require_panel(&window)?;
+    open(window.app_handle()).map_err(|e| e.to_string())
 }
 
 pub fn require_settings(window: &WebviewWindow) -> Result<(), String> {

@@ -32,6 +32,10 @@ export async function observePouch(
   }
 }
 
+export async function openSettingsWindow(): Promise<void> {
+  if (isTauri()) await invoke('open_settings');
+}
+
 export async function openBuddyPanel(
   tab: 'clipboard' | 'agents' = 'clipboard',
 ): Promise<void> {
@@ -40,12 +44,15 @@ export async function openBuddyPanel(
 
 export async function setCompanionOpen(
   open: boolean,
+  spacious = false,
 ): Promise<{ width: number; height: number }> {
-  if (isTauri()) return invoke('set_companion_open', { open });
+  if (isTauri()) return invoke('set_companion_open', { open, spacious });
+  const targetWidth = spacious ? 440 : 348;
+  const targetHeight = spacious ? 500 : 404;
   return open
     ? {
-        width: Math.max(220, Math.min(300, innerWidth)),
-        height: Math.max(200, Math.min(300, innerHeight)),
+        width: Math.max(220, Math.min(targetWidth, innerWidth)),
+        height: Math.max(200, Math.min(targetHeight, innerHeight)),
       }
     : { width: 220, height: 200 };
 }

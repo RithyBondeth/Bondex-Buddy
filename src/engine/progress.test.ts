@@ -247,3 +247,30 @@ it('clears locked outfits and retains unlocked wardrobe choices', () => {
     ),
   ).toMatchObject({ outfit: 'scarf', ghost: true });
 });
+it('round-trips pocket size, keep-awake focus, and modular tool toggles with safe defaults', () => {
+  const customized = {
+    ...freshProgress(),
+    pocketSize: 'spacious' as const,
+    keepAwakeFocus: true,
+    tools: {
+      clipboard: true,
+      files: false,
+      notes: true,
+      agents: true,
+      system: false,
+    },
+  };
+  expect(decodeProgress(JSON.stringify(customized))).toEqual(customized);
+  expect(
+    decodeProgress(
+      JSON.stringify({
+        ...freshProgress(),
+        pocketSize: 'invalid',
+        tools: 'corrupt',
+      }),
+    ),
+  ).toMatchObject({
+    pocketSize: 'compact',
+    tools: freshProgress().tools,
+  });
+});
