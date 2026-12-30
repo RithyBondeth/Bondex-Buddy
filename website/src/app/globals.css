@@ -31,7 +31,14 @@
 }
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 32px;
+  scroll-padding-top: 80px;
+}
+html:has(.field-site) {
+  color-scheme: dark;
+  background: #070b13;
+}
+body:has(.field-site) {
+  background: #070b13;
 }
 body {
   margin: 0;

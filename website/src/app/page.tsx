@@ -11,20 +11,24 @@ import './field-guide.css';
 
 const questions = [
   [
-    'How do I choose a companion?',
-    'Open Settings → Companion → Desktop companion. Choose Blue Jelly, Ember, Moon, Moss, or one of seven Avengers. Your timer, tasks, and progress carry over when you switch.',
+    'How do I choose a companion and customize pocket tools?',
+    'Open Settings → Companion to pick Blue Jelly, Ember, Moon, Moss, or any of the seven Avengers — each brings its own themed pocket, roaming style, stationary trick, and signature ability. In the same panel, switch between Compact and Spacious pocket layouts or toggle individual tabs (Clipboard, Files, Notes, Agents, Tools) on and off. Your timer, tasks, and progress carry over when switching.',
   ],
   [
-    'Can my pet stay still?',
-    'Turn off Playful roaming in Companion settings to park your pet. Roaming also pauses during focus sessions. The desktop app follows your system’s reduced-motion preference, and sound starts muted.',
+    'Can my pet stay still — and still be interactive?',
+    'Yes. Turn off Playful roaming in Companion settings to park your pet (roaming also pauses automatically during focus sessions). Even while staying still, every companion tracks your approaching cursor, responds to hover-petting with happy eyes and hearts/bubbles, performs autonomous stationary tricks, and reacts to Shift+Click (or P), Alt+Click (or T), H for head-pats, and drag-and-drop landings. Reduced-motion preferences are honored and sound starts muted.',
   ],
   [
-    'What stays on my device?',
-    'Tasks, companion preferences, progress, and captured clipboard history live on your device. Clipboard capture is optional. The File Pouch stores temporary local copies, which expire after 24 hours by default.',
+    'How do AI coding agents and two-way pet alerts work?',
+    'Use one-click Quick Allow in the pocket or menu bar to connect locally installed Claude Code, Codex, Gemini CLI, Antigravity, and Cursor sessions. View 7-day Projects, token and Codex rate-limit Usage gauges, Handoffs, and prompt or continue sessions directly via Agents → Ask. Optional Pet message alerts and Approve permissions on pet let you click Allow, Deny, or In app right above your companion — or send custom notifications with --buddy-alert.',
   ],
   [
-    'How do water breaks work?',
-    'Choose a reminder interval in Companion settings. Your pet visits with a water droplet when a break is due. Open its pocket to mark a drink, snooze for ten minutes, or skip the reminder.',
+    'What everyday desktop utilities are built into the pocket?',
+    'Six modular tabs plus a ⌘K / Ctrl+K Quick Command Bar: Focus (custom presets, task list, reminders, Keep Awake during Focus, and Water break walks), Clipboard (search, pins, and automatic local URL tracker cleaning), Files (drag-and-drop 24h File Pouch), Agents, Notes (multi-tab autosaved Markdown Scratchpad), and Tools (CPU/RAM/Disk/Battery vitals, Keep Awake, listening TCP ports inspector, and reusable Text Snippets).',
+  ],
+  [
+    'What stays private on my device?',
+    'Everything. Bondex Buddy has no accounts, analytics, telemetry, cloud storage, or application network calls. Cursor coordinates are used transiently for hit-testing and gaze without ever being logged. Tasks, clips, scratchpad notes, snippets, temporary pouch files, and allowed local agent metadata stay on your machine, and every agent hook keeps a byte-exact backup and is revocable in one click.',
   ],
 ];
 
@@ -79,8 +83,9 @@ export default function Home() {
         <Brand />
         <nav aria-label="Main navigation">
           <div className="field-nav-links">
-            <a href="#companions">Companions</a>
+            <a href="#showcase">Showcase</a>
             <a href="#desktop-tools">Pocket tools</a>
+            <a href="#companions">Companions</a>
             <a href="#avengers">Avengers</a>
           </div>
           <MotionToggle />
@@ -97,15 +102,17 @@ export default function Home() {
             aria-labelledby="toolkit-title"
           >
             <Reveal>
-              <p className="field-label">The pocket</p>
+              <p className="field-label">The modular pocket</p>
               <h2 id="toolkit-title">
                 Small window.
                 <br />
-                <em>Useful things.</em>
+                <em>Six real tools.</em>
               </h2>
               <p>
-                Click your desktop pet or press Enter while it has focus. Four
-                tabs keep everyday tools within reach. Explore each one here.
+                Click your desktop pet or press ⌘K to open the command bar. Six
+                modular tabs — in Compact or Spacious sizing — keep focus, clean
+                clips, temporary files, AI agents, Markdown notes, and system
+                utilities one click away.
               </p>
             </Reveal>
             <PocketGuide />
@@ -122,8 +129,9 @@ export default function Home() {
               </h2>
               <p>
                 Try the timer here. Ember settles into work for a focus session
-                and changes pose for a break. In the desktop app, you can attach
-                the session to a task and keep a count of completed rounds.
+                and changes pose for a break. In the desktop app, attach a task,
+                enable Keep Awake during Focus, and let your pet walk over with
+                a water-break reminder between sessions.
               </p>
             </Reveal>
             <Reveal>
@@ -164,7 +172,7 @@ export default function Home() {
               height={64}
               unoptimized
             />
-            <p className="field-label">macOS + Windows</p>
+            <p className="field-label">macOS + Windows · 100% Local</p>
             <h2 id="release-title">
               Bring a buddy <em>home.</em>
             </h2>

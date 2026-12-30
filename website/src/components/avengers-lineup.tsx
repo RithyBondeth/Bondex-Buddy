@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { useCalmMotion } from './motion-preferences';
 import { easeOut } from '@/lib/motion';
 import { avengers } from '@/lib/companions';
-import { abilityNames } from '../../shared/abilities';
+import { abilityNames, trickNames } from '../../shared/abilities';
 import './avengers-lineup.css';
 
 export function AvengersLineup({
@@ -28,8 +28,8 @@ export function AvengersLineup({
           Meet the <em>Avengers.</em>
         </h2>
         <p>
-          Pick a hero to enter their habitat. Click the pet to see its signature
-          move.
+          Seven articulated heroes with blinking expressions, custom locomotion,
+          stationary tricks, hover petting, and signature abilities.
         </p>
       </header>
       <ul className="lineup-panels">
@@ -77,7 +77,9 @@ export function AvengersLineup({
               </div>
               <span className="lineup-caption">
                 <strong>{hero.name}</strong>
-                <small>{abilityNames[hero.id]}</small>
+                <small>
+                  {abilityNames[hero.id]} · {trickNames[hero.id]}
+                </small>
                 <span className="lineup-arrow" aria-hidden="true">
                   [&gt;]
                 </span>

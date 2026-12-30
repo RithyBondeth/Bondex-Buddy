@@ -5,9 +5,9 @@ import './globals.css';
 import { MotionPreferences } from '@/components/motion-preferences';
 
 export const metadata: Metadata = {
-  title: 'Bondex Buddy | Pixel companions for your desktop',
+  title: 'Bondex Buddy | Pixel companions & local developer pocket',
   description:
-    'Meet Blue Jelly and ten other animated desktop companions. Explore their habitats, try the focus timer, and discover the pocket for tasks, clipboard history, files, and agent handoffs.',
+    'Eleven animated 60 fps desktop companions with stay-still petting and tricks, a 6-tab modular pocket (Focus, Clipboard, Files, Agents, Notes, Tools), and two-way alerts, approvals, and Quick Ask for Claude Code, Codex, Gemini CLI, Antigravity, and Cursor.',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

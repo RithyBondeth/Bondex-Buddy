@@ -1,7 +1,9 @@
 .avengers-lineup {
   color: var(--foreground);
-  background: var(--jelly-surface);
-  border-block: 1px solid #313c53;
+  background:
+    radial-gradient(ellipse 65% 40% at 75% 18%, #668ed518, transparent 68%),
+    linear-gradient(180deg, #070b13 0%, #0b1220 100%);
+  border-bottom: 1px solid #ffffff12;
 }
 .lineup-intro {
   display: flex;

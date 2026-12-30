@@ -22,10 +22,11 @@ import { avengers, companions } from '@/lib/companions';
 import { easeOut } from '@/lib/motion';
 import { readPreference, writePreference } from '@/lib/local-preferences';
 import { useCalmMotion } from '@/components/motion-preferences';
+import { AppShowcase } from './app-showcase';
 import { DeskSpiritGuide } from './desk-spirit-guide';
 import { AvengersLineup } from './avengers-lineup';
 import '../../shared/pocket-themes.css';
-import { abilityNames } from '../../shared/abilities';
+import { abilityNames, trickNames } from '../../shared/abilities';
 import './companion-hero.css';
 
 const roster = [...companions, ...avengers];
@@ -91,8 +92,8 @@ export function CompanionHero({
         >
           <div className="hero-copy">
             <p className="hero-eyebrow">
-              <span aria-hidden="true" className="pixel-spark" /> Desktop
-              companions
+              <span aria-hidden="true" className="pixel-spark" /> 11 companions
+              · local-first desktop toolkit
             </p>
             <h1 id="hero-heading">
               A little life
@@ -100,18 +101,28 @@ export function CompanionHero({
               <span>on your desk.</span>
             </h1>
             <p className="hero-description">
-              A pixel companion for focus sessions, scattered tasks, and the
-              little breaks in between.
+              Smooth 60 fps pixel companions with stay-still petting &amp;
+              tricks, a 6-tab modular pocket, and two-way alerts &amp; Quick Ask
+              for your AI coding agents.
             </p>
             <div className="hero-actions">
               <a className="button button-primary" href="#get-the-app">
                 {releaseLabel}
               </a>
-              <a className="hero-demo" href="#how-it-works">
-                <span aria-hidden="true">▶</span> Try the timer
+              <a className="hero-demo" href="#showcase">
+                <span aria-hidden="true">▶</span> Real app showcase
               </a>
             </div>
-            <p className="platforms">For macOS and Windows</p>
+            <div className="hero-badges" aria-label="Core highlights">
+              <span>60 fps stay-still actions</span>
+              <span>6-tab pocket + ⌘K</span>
+              <span>5 AI CLIs</span>
+              <span>100% local</span>
+            </div>
+            <p className="platforms">
+              macOS &amp; Windows · Native Tauri + Rust · Zero accounts or
+              telemetry
+            </p>
           </div>
           <div className="hero-habitat">
             <div className="habitat-preloads" aria-hidden="true">
@@ -226,11 +237,20 @@ export function CompanionHero({
                   ? `Getting ${roster[habitat.requested].name}’s habitat ready…`
                   : petMessage?.pet === companion.id && petMessage.text
                     ? petMessage.text
-                    : `Tap ${companion.name} for ${abilityNames[companion.id]} · Drag to move`}
+                    : `Click ${companion.name} for ${abilityNames[companion.id]} · Shift+Click for ${trickNames[companion.id]} · Stroke to pet · Drag to move`}
             </p>
           </div>
         </div>
       </section>
+      <AppShowcase
+        companion={companion}
+        roster={roster}
+        activeIndex={selected}
+        onSelectCompanion={(index) => {
+          setShowAvengers(index >= avengersStart);
+          choose(index);
+        }}
+      />
       {children}
       <DeskSpiritGuide
         onChoose={(index) => {

@@ -5,45 +5,80 @@ const tools = [
   {
     name: 'Focus',
     icon: '◷',
-    title: 'Give one task your attention.',
+    title: 'Give one task your full attention.',
     description:
-      'Pick a to-do and start a 25-minute session. Your pet keeps the task beside the clock, counts completed sessions, and takes a five-minute break with you.',
+      'Pick a to-do, attach a preset (25/5, 50/10, 15/3, or custom), and start a session. Enable Keep Awake during Focus, track Today’s completed rounds, and set gentle Water break walks.',
     sample: '25:00',
-    caption: 'Focus session',
-    rows: ['Sketch the onboarding flow', 'Next up · Review the first draft'],
+    caption: 'Focus + tasks + water breaks',
+    rows: [
+      'Ship smooth 60 fps pet actions',
+      'Keep Awake during Focus · 3 rounds today',
+    ],
   },
   {
     name: 'Clipboard',
     icon: '≡',
-    title: 'Find the line you copied earlier.',
+    title: 'Search, pin, and auto-clean links.',
     description:
-      'Enable clipboard capture in Settings to keep recent clips on this device. Search your history, copy a snippet again, or turn its text into a task.',
+      'Opt-in local clipboard history with instant search, pinned entries, and automatic URL tracking-parameter removal (utm_*, fbclid, gclid). Turn any clip straight into a task.',
     sample: 'Aa',
-    caption: 'Recent clip',
+    caption: 'Local clipboard + URL cleaner',
     rows: [
-      'Try the alternate color palette',
-      'Text clip · available to turn into a task',
+      'https://bondex-buddy.vercel.app',
+      'Tracking params stripped · pin or turn into task',
     ],
   },
   {
     name: 'Files',
     icon: '▱',
-    title: 'A pocket for the file in transit.',
+    title: 'A pocket for files in transit.',
     description:
-      'Drop a file onto your pet to tuck away a temporary copy. Drag it back into Finder or File Explorer, remove it, or extend its default 24-hour stay.',
+      'Drag files from Finder or File Explorer onto your companion — they perk up to catch it! Drag copies right back out, extend by +24h, or let temporary copies expire automatically.',
     sample: '24h',
-    caption: 'File pouch',
-    rows: ['color-study.png', 'Temporary copy · extend by 24 hours'],
+    caption: 'Temporary file pouch',
+    rows: [
+      'release-preview.png · 42 KB',
+      'Drag back out anytime · +24h extend',
+    ],
   },
   {
     name: 'Agents',
     icon: '⌁',
-    title: 'Catch the handoff.',
+    title: 'Two-way AI agent command center.',
     description:
-      'Connect a supported coding agent in Settings. The pocket shows session activity and requests for input. Open a handoff to return to the provider.',
-    sample: '↗',
-    caption: 'Agent handoff',
-    rows: ['Review requested', 'Session shortcut · return to provider'],
+      'One-click Quick Allow connects Claude Code, Codex, Gemini CLI, Antigravity, and Cursor. View 7-day Projects, token & Codex rate-limit gauges, Handoffs, Quick Ask composer, and floating approvals above your pet.',
+    sample: '5 CLI',
+    caption: 'Projects · Usage · Handoffs · Ask',
+    rows: [
+      'Claude Code · Approve command?',
+      'Allow / Deny on pet · or reply in Ask',
+    ],
+  },
+  {
+    name: 'Notes',
+    icon: '✎',
+    title: 'Multi-tab Markdown scratchpad.',
+    description:
+      'Jot down quick thoughts, meeting snippets, or checklists across multiple autosaved Markdown tabs with live preview and one-click copy — stored locally with owner-only permissions.',
+    sample: 'MD',
+    caption: 'Autosaved scratchpad',
+    rows: [
+      '# Release checklist · 3 tabs',
+      'Instant Markdown preview · saved locally',
+    ],
+  },
+  {
+    name: 'Tools',
+    icon: '⚙',
+    title: 'System vitals, Keep Awake, ports & snippets.',
+    description:
+      'Inspect live CPU, RAM, Disk, Battery, and local IP, toggle Keep Awake to prevent display sleep, stop stuck local dev ports, and expand reusable text snippets via ⌘K.',
+    sample: '⌘K',
+    caption: 'Vitals · Awake · Ports · Snippets',
+    rows: [
+      'CPU 18% · Keep Awake ON · :1420 vite',
+      'Hide unused tabs anytime in Settings',
+    ],
   },
 ] as const;
 
@@ -55,7 +90,7 @@ export function PocketGuide() {
       <div
         className="guide-controls"
         role="group"
-        aria-label="Explore pocket tools"
+        aria-label="Explore all six pocket tools"
       >
         {tools.map((tool, i) => (
           <button
