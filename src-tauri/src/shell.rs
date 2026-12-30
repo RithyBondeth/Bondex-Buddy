@@ -23,6 +23,7 @@ pub struct ShellState {
     pub ghosted: AtomicBool,
     pub tools_open: AtomicBool,
     pub pouch_hover: AtomicBool,
+    pub alert_interactive: AtomicBool,
     ghost_enabled: AtomicBool,
     working: AtomicBool,
     mask: Mutex<Vec<u8>>,
@@ -44,6 +45,19 @@ pub fn set_working(state: tauri::State<'_, ShellState>, working: bool) {
 #[tauri::command]
 pub fn set_ghost_mode(state: tauri::State<'_, ShellState>, enabled: bool) {
     state.ghost_enabled.store(enabled, Ordering::Relaxed);
+}
+
+#[tauri::command]
+pub fn set_pet_alert_interactive(
+    window: WebviewWindow,
+    state: tauri::State<'_, ShellState>,
+    active: bool,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Invalid habitat window".into());
+    }
+    state.alert_interactive.store(active, Ordering::Relaxed);
+    Ok(())
 }
 
 fn logical_point(x: f64, y: f64, scale: f64) -> Option<(f64, f64)> {
@@ -82,6 +96,11 @@ fn hovers_agent_pair(x: f64, y: f64, revealed: bool) -> bool {
     // Match the collapsed pair and its detail area in base.css. This is hover-only.
     ((72.0..148.0).contains(&x) && (92.0..124.0).contains(&y))
         || (revealed && (21.0..199.0).contains(&x) && (4.0..92.0).contains(&y))
+}
+
+fn hits_alert_bubble(x: f64, y: f64, active: bool) -> bool {
+    // Match .pet-alert-bubble in base.css so users can click Allow/Deny/Reply right above the pet.
+    active && (8.0..212.0).contains(&x) && (6.0..124.0).contains(&y)
 }
 
 /// Convert desktop physical coordinates into the fixed-resolution Canvas mask.
@@ -350,6 +369,12 @@ pub fn start_hit_testing(window: WebviewWindow) {
                             && state.ghost_enabled.load(Ordering::Relaxed)
                             && state.working.load(Ordering::Relaxed)
                             && inside))
+                        || (!tools_open
+                            && hits_alert_bubble(
+                                pet_x / scale,
+                                pet_y / scale,
+                                state.alert_interactive.load(Ordering::Relaxed),
+                            ))
                         || (state.pouch_hover.load(Ordering::Relaxed)
                             && hits_drop_mask(&mask, pet_x, pet_y, scale))
                         || hits_pocket(
@@ -454,6 +479,14 @@ mod tests {
         assert!(hovers_agent_pair(100.0, 60.0, true));
         assert!(!hovers_agent_pair(10.0, 60.0, true));
         assert!(!hovers_agent_pair(110.0, 129.0, true));
+    }
+
+    #[test]
+    fn interactive_alert_bubble_only_captures_clicks_when_active() {
+        assert!(!hits_alert_bubble(110.0, 70.0, false));
+        assert!(hits_alert_bubble(110.0, 70.0, true));
+        assert!(!hits_alert_bubble(4.0, 70.0, true));
+        assert!(!hits_alert_bubble(110.0, 150.0, true));
     }
 
     #[test]

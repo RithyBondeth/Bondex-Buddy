@@ -1,6 +1,11 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { connectAgent, connectAllAgents } from '../buddy/api';
+import {
+  connectAgent,
+  connectAllAgents,
+  readAgentBridge,
+  setAgentBridgePrefs,
+} from '../buddy/api';
 import { button, element, errorMessage, type Announce } from '../buddy/dom';
 import {
   agentNames,
@@ -68,6 +73,12 @@ export function integrationSettings(announce: Announce) {
   );
   const tokenUsage = settingSwitch();
   tokenUsage.disabled = true;
+  const messageAlerts = settingSwitch();
+  messageAlerts.disabled = true;
+  const interactiveApprovals = settingSwitch();
+  interactiveApprovals.disabled = true;
+  const nativeNotifications = settingSwitch();
+  nativeNotifications.disabled = true;
   agents.append(
     allowAllRow,
     connections,
@@ -77,11 +88,27 @@ export function integrationSettings(announce: Announce) {
       tokenUsage,
       'Read token counters from connected sessions’ local logs. Bondex Buddy saves only the usage numbers.',
     ),
+    settingRow(
+      'Pet message alerts',
+      messageAlerts,
+      'Show short AI reply, question, and error snippets in a speech bubble above your pet.',
+    ),
+    settingRow(
+      'Approve permissions on pet',
+      interactiveApprovals,
+      'Answer Claude Code & Codex permission prompts directly with Allow / Deny on your pet.',
+    ),
+    settingRow(
+      'macOS alert banners',
+      nativeNotifications,
+      'Also send native macOS notification banners when an agent replies or asks for permission.',
+    ),
   );
   section.append(clipboard, agents);
   let clipboardBusy = false;
   let agentBusy = false;
   let tokenUsageBusy = false;
+  let bridgeBusy = false;
   let stopped = false;
 
   function renderCapture(state: CaptureStatus) {
@@ -236,6 +263,56 @@ export function integrationSettings(announce: Announce) {
     }
   }
 
+  async function refreshBridgePrefs() {
+    if (bridgeBusy) return;
+    const snapshot = await readAgentBridge();
+    if (!bridgeBusy) {
+      messageAlerts.checked = snapshot.prefs.messageAlerts;
+      interactiveApprovals.checked = snapshot.prefs.interactiveApprovals;
+      nativeNotifications.checked = snapshot.prefs.nativeNotifications;
+      messageAlerts.disabled = !native;
+      interactiveApprovals.disabled = !native;
+      nativeNotifications.disabled = !native;
+    }
+  }
+
+  async function updateBridgePref(
+    patch: Parameters<typeof setAgentBridgePrefs>[0],
+  ) {
+    bridgeBusy = true;
+    messageAlerts.disabled = true;
+    interactiveApprovals.disabled = true;
+    nativeNotifications.disabled = true;
+    try {
+      const updated = await setAgentBridgePrefs(patch);
+      messageAlerts.checked = updated.messageAlerts;
+      interactiveApprovals.checked = updated.interactiveApprovals;
+      nativeNotifications.checked = updated.nativeNotifications;
+    } catch (error) {
+      announce(errorMessage(error), true);
+      await refreshBridgePrefs().catch(() => {});
+    } finally {
+      bridgeBusy = false;
+      messageAlerts.disabled = !native;
+      interactiveApprovals.disabled = !native;
+      nativeNotifications.disabled = !native;
+    }
+  }
+
+  messageAlerts.addEventListener('change', () => {
+    void updateBridgePref({ messageAlerts: messageAlerts.checked });
+  });
+  interactiveApprovals.addEventListener('change', () => {
+    void updateBridgePref({
+      interactiveApprovals: interactiveApprovals.checked,
+    });
+  });
+  nativeNotifications.addEventListener('change', () => {
+    void updateBridgePref({
+      nativeNotifications: nativeNotifications.checked,
+    });
+  });
+
   tokenUsage.addEventListener('change', async () => {
     const enabled = tokenUsage.checked;
     tokenUsageBusy = true;
@@ -318,6 +395,7 @@ export function integrationSettings(announce: Announce) {
       refreshClipboard(),
       refreshAgents(),
       refreshTokenUsage(),
+      refreshBridgePrefs(),
     ]);
   }
 

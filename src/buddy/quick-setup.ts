@@ -2,9 +2,11 @@ import {
   allowClipboard,
   connectAllAgents,
   editClipboard,
+  readAgentBridge,
   readAgents,
   readClipboard,
   readLaunchAtLogin,
+  setAgentBridgePrefs,
   setAgentTokenUsage,
   setLaunchAtLogin,
   type LaunchAtLoginState,
@@ -14,6 +16,7 @@ import { icon } from './icons';
 import {
   agentNames,
   type AgentSnapshot,
+  type BridgeSnapshot,
   type ClipboardSnapshot,
 } from './model';
 
@@ -70,6 +73,7 @@ export function createQuickSetup(
   let busy = false;
   let clip: ClipboardSnapshot | null = null;
   let agents: AgentSnapshot | null = null;
+  let bridge: BridgeSnapshot | null = null;
   let login: LaunchAtLoginState = { enabled: false, editable: false };
 
   function row(
@@ -115,11 +119,15 @@ export function createQuickSetup(
         ? unconnectedDetected.length === 0
         : connected.length > 0;
     const tokensAllowed = Boolean(agents?.tokenUsageEnabled);
+    const petBridgeAllowed = Boolean(
+      bridge?.prefs.messageAlerts && bridge?.prefs.interactiveApprovals,
+    );
 
     const pendingCount =
       Number(!clipAllowed) +
       Number(unconnectedDetected.length > 0) +
       Number(hasTokenProvider && !tokensAllowed) +
+      Number(!petBridgeAllowed) +
       Number(!wellnessOn);
 
     allowAllBtn.disabled = busy || pendingCount === 0;
@@ -206,6 +214,29 @@ export function createQuickSetup(
 
     rows.push(
       row(
+        'spark',
+        'Pet Alerts & Approvals',
+        'Show AI message bubbles & Allow/Deny prompts on your pet.',
+        petBridgeAllowed,
+        'Allow',
+        async () => {
+          const next = !petBridgeAllowed;
+          await setAgentBridgePrefs({
+            messageAlerts: next,
+            interactiveApprovals: next,
+            nativeNotifications: next,
+          });
+          announce(
+            next
+              ? 'Pet alerts & permission approvals allowed.'
+              : 'Pet alerts & permission approvals paused.',
+          );
+        },
+      ),
+    );
+
+    rows.push(
+      row(
         'water',
         'Water Walks & Focus Awake',
         '60m water reminders + stay awake during focus.',
@@ -246,13 +277,15 @@ export function createQuickSetup(
   }
 
   async function refresh() {
-    const [nextClip, nextAgents, nextLogin] = await Promise.all([
+    const [nextClip, nextAgents, nextBridge, nextLogin] = await Promise.all([
       readClipboard().catch(() => null),
       readAgents().catch(() => null),
+      readAgentBridge().catch(() => null),
       readLaunchAtLogin().catch(() => ({ enabled: false, editable: false })),
     ]);
     clip = nextClip;
     agents = nextAgents;
+    bridge = nextBridge;
     login = nextLogin;
     render();
   }
@@ -292,6 +325,14 @@ export function createQuickSetup(
       if (hasTokenProvider && !agents?.tokenUsageEnabled) {
         await setAgentTokenUsage(true);
         enabledNames.push('Token counts');
+      }
+      if (!bridge?.prefs.messageAlerts || !bridge?.prefs.interactiveApprovals) {
+        await setAgentBridgePrefs({
+          messageAlerts: true,
+          interactiveApprovals: true,
+          nativeNotifications: true,
+        });
+        enabledNames.push('Pet alerts');
       }
       const wellness = callbacks.getWellness();
       if (!wellness.waterEnabled || !wellness.keepAwakeFocus) {

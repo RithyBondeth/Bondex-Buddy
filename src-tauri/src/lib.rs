@@ -1,4 +1,5 @@
 mod activity;
+mod agent_bridge;
 mod agent_local;
 mod agent_usage;
 mod agents;
@@ -27,7 +28,7 @@ fn reveal_existing(app: &tauri::AppHandle) {
 }
 
 pub fn run() {
-    if agents::handle_hook_cli() {
+    if agents::handle_hook_cli() || agent_bridge::handle_alert_cli() {
         return;
     }
     let app = tauri::Builder::default()
@@ -40,6 +41,7 @@ pub fn run() {
         .manage(storage::ProgressStorage::default())
         .manage(clipboard::ClipboardState::default())
         .manage(agents::AgentSetup::default())
+        .manage(agent_bridge::BridgeState::default())
         .manage(pouch::PouchState::default())
         .manage(panel::PanelState::default())
         .manage(settings::SettingsState::default())
@@ -86,6 +88,13 @@ pub fn run() {
             agents::set_agent_token_usage,
             agents::agent_connect,
             agents::agent_connect_all,
+            agent_bridge::agent_bridge_snapshot,
+            agent_bridge::set_agent_bridge_prefs,
+            agent_bridge::agent_respond_approval,
+            agent_bridge::agent_dismiss_alert,
+            agent_bridge::agent_send_prompt,
+            agent_bridge::agent_send_test_alert,
+            shell::set_pet_alert_interactive,
             roaming::play_snapshot,
             roaming::set_play_context,
             roaming::set_playful_roaming,
@@ -117,6 +126,7 @@ pub fn run() {
             clipboard::start(app.handle())?;
             pouch::start(app.handle());
             system::start(app.handle());
+            agent_bridge::start(app.handle());
             native_check::setup(app)?;
             let window = app
                 .get_webview_window("main")
@@ -159,6 +169,9 @@ pub fn run() {
         .expect("failed to build Bondex Buddy");
 
     app.run(|handle, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            agent_bridge::clear_heartbeat();
+        }
         // LaunchServices reuses the process on macOS and sends Reopen instead.
         #[cfg(target_os = "macos")]
         if matches!(event, tauri::RunEvent::Reopen { .. }) {

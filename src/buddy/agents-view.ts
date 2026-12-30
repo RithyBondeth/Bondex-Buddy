@@ -4,6 +4,7 @@ import {
   handoffAgent,
   setAgentTokenUsage,
 } from './api';
+import { createAgentAskView } from './agent-ask-view';
 import {
   button,
   element,
@@ -25,6 +26,8 @@ import {
   type AgentSession,
   type AgentSnapshot,
   type AgentTokens,
+  type AskTarget,
+  type BridgeSnapshot,
   type RateLimitWindow,
 } from './model';
 
@@ -209,6 +212,7 @@ function projectCard(
   project: AgentProject,
   now: number,
   announce: Announce,
+  onAsk?: (target: AskTarget) => void,
 ): HTMLElement {
   const card = element('article', 'project-card');
   card.dataset.provider = project.latestAgent;
@@ -286,6 +290,17 @@ function projectCard(
   }
 
   const actions = element('div', 'project-actions');
+  if (onAsk) {
+    const askBtn = button('Ask', 'task-button');
+    askBtn.addEventListener('click', () => {
+      onAsk({
+        agent: project.latestAgent,
+        session: project.latestSession,
+        project: project.name,
+      });
+    });
+    actions.append(askBtn);
+  }
   const resumeLabel =
     project.latestAgent === 'codex'
       ? 'Open Codex'
@@ -592,9 +607,10 @@ export function agentsView(
   const subnav = element('div', 'sub-tabs agent-subtabs');
   subnav.setAttribute('role', 'tablist');
   subnav.setAttribute('aria-label', 'Agent views');
-  type Mode = 'work' | 'usage' | 'handoffs';
+  type Mode = 'ask' | 'work' | 'usage' | 'handoffs';
   const subButtons = new Map<Mode, HTMLButtonElement>();
   for (const [id, label] of [
+    ['ask', 'Ask'],
     ['work', 'Projects'],
     ['usage', 'Usage'],
     ['handoffs', 'Handoffs'],
@@ -674,6 +690,8 @@ export function agentsView(
     }
   }
 
+  const ask = createAgentAskView(announce, () => onPermissionsChanged?.());
+  ask.panel.hidden = true;
   const usage = agentUsagePanel(allowTokenCounts, runConnectOne);
   usage.panel.hidden = true;
   const handoffs = handoffsView(announce, dismiss);
@@ -688,10 +706,18 @@ export function agentsView(
     'Buddy will check again in a moment.',
   );
 
-  section.append(subnav, detectedBanner, workPane, usage.panel, handoffs.panel);
+  section.append(
+    subnav,
+    detectedBanner,
+    ask.panel,
+    workPane,
+    usage.panel,
+    handoffs.panel,
+  );
 
   const cards = new Map<string, ReturnType<typeof sessionCard>>();
   let snapshot: AgentSnapshot | null | undefined;
+  let bridgeSnapshot: BridgeSnapshot | null = null;
   let mode: Mode = 'work';
   let setupKey = '';
   let bannerKey = '';
@@ -808,13 +834,20 @@ export function agentsView(
     for (const [id, btn] of subButtons) {
       btn.setAttribute('aria-selected', String(id === next));
     }
+    ask.panel.hidden = mode !== 'ask';
     workPane.hidden = mode !== 'work';
     usage.panel.hidden = mode !== 'usage';
     handoffs.panel.hidden = mode !== 'handoffs';
     if (snapshot) syncDetectedBanner(snapshot.connections);
     else detectedBanner.hidden = true;
+    if (mode === 'ask' && bridgeSnapshot) ask.render(bridgeSnapshot);
     if (mode === 'usage' && snapshot) usage.render(snapshot);
     if (mode === 'handoffs') handoffs.render(snapshot?.handoffs ?? []);
+  }
+
+  function openAsk(target?: AskTarget) {
+    show('ask');
+    ask.setTarget(target);
   }
 
   function render(next: AgentSnapshot | null | undefined) {
@@ -938,14 +971,25 @@ export function agentsView(
     } else if (projectsKey !== nextProjectsKey) {
       projectsKey = nextProjectsKey;
       projectsList.replaceChildren(
-        ...projects.map((proj) => projectCard(proj, now, announce)),
+        ...projects.map((proj) => projectCard(proj, now, announce, openAsk)),
       );
     }
+  }
+
+  function renderBridge(next: BridgeSnapshot | null) {
+    bridgeSnapshot = next;
+    const count = (next?.approvals.length ?? 0) + (next?.alerts.length ?? 0);
+    const askBtn = subButtons.get('ask')!;
+    askBtn.textContent = count ? `Ask (${count})` : 'Ask';
+    askBtn.classList.toggle('has-dot', count > 0);
+    ask.render(next);
   }
 
   return {
     section,
     render,
+    renderBridge,
+    openAsk,
     showHandoffs() {
       show('handoffs');
     },

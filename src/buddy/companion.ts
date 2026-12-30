@@ -7,12 +7,14 @@ import { icon } from './icons';
 import type {
   AgentSession,
   AgentSnapshot,
+  AskTarget,
+  BridgeSnapshot,
   KeepAwakeStatus,
   Snippet,
 } from './model';
 import { notesView } from './notes-view';
 import { systemView, type SystemSubTab } from './system-view';
-import { copyPlainText, native } from './api';
+import { copyPlainText, native, sendTestAgentAlert } from './api';
 import type { FocusTask } from '../engine/tasks';
 import type { FocusDay } from '../engine/focus-day';
 import type { TimerPhase } from '../engine/spirit';
@@ -39,7 +41,7 @@ import './companion.css';
 export type PocketTab =
   'focus' | 'clipboard' | 'files' | 'notes' | 'agents' | 'system';
 export type PocketView =
-  'reminder' | 'handoffs' | 'water' | 'command' | 'setup';
+  'reminder' | 'handoffs' | 'water' | 'command' | 'setup' | 'ask';
 
 const timerLabels = {
   ready: 'Ready',
@@ -452,6 +454,32 @@ export function createCompanionPocket(
         run: () => select('files'),
       },
       {
+        id: 'ask-agent',
+        title: 'Ask / Send input to AI Agent',
+        subtitle: 'Prompt Claude, Codex, Gemini, Antigravity or Cursor',
+        iconName: 'agents',
+        keywords: 'ask prompt reply input ai agent claude codex gemini cursor',
+        run: () => {
+          select('agents');
+          agents.openAsk();
+        },
+      },
+      {
+        id: 'test-pet-alert',
+        title: 'Test Pet Agent Alert Bubble',
+        subtitle: 'Preview an alert bubble right above your companion',
+        iconName: 'spark',
+        keywords: 'test alert bubble notification pet agent',
+        run: () => {
+          void sendTestAgentAlert('alert')
+            .then(() => {
+              controls.refreshAgents();
+              close();
+            })
+            .catch((error) => announce(errorMessage(error), true));
+        },
+      },
+      {
         id: 'open-agents',
         title: 'AI Agents & Handoffs',
         subtitle: 'Codex, Claude, Gemini, Antigravity, Cursor',
@@ -580,6 +608,8 @@ export function createCompanionPocket(
   let overflowOpen = false;
   let overflowAnchor: HTMLElement | null = null;
   let agentSnapshot: AgentSnapshot | null | undefined;
+  let bridgeSnapshot: BridgeSnapshot | null = null;
+  let pendingAskTarget: AskTarget | undefined;
   let displayedDay: FocusDay | null | undefined;
   let displayedTasks: FocusTask[] | undefined;
 
@@ -1051,7 +1081,10 @@ export function createCompanionPocket(
           if (!opened || disposed) return;
           if (view === 'reminder') showTasks(true, true);
           else if (view === 'handoffs') agents.showHandoffs();
-          else if (view === 'water') showWater();
+          else if (view === 'ask') {
+            agents.openAsk(pendingAskTarget);
+            pendingAskTarget = undefined;
+          } else if (view === 'water') showWater();
           else if (view === 'setup') quickSetup.open();
           else if (view === 'command') {
             void system.loadSnippets().catch(() => {});
@@ -1145,8 +1178,35 @@ export function createCompanionPocket(
       const live = snapshot?.sessions.some(
         ({ status: st }) => st === 'working' || st === 'needsInput',
       );
-      setTabActivity('agents', Boolean(live || snapshot?.handoffs?.length));
+      const hasBridge = Boolean(
+        bridgeSnapshot?.approvals.length || bridgeSnapshot?.alerts.length,
+      );
+      setTabActivity(
+        'agents',
+        Boolean(live || snapshot?.handoffs?.length || hasBridge),
+      );
       if (opened && active === 'agents') agents.render(snapshot);
+    },
+    setBridge(bridge: BridgeSnapshot | null) {
+      bridgeSnapshot = bridge;
+      agents.renderBridge(bridge);
+      const live = agentSnapshot?.sessions.some(
+        ({ status: st }) => st === 'working' || st === 'needsInput',
+      );
+      const hasBridge = Boolean(
+        bridge?.approvals.length || bridge?.alerts.length,
+      );
+      setTabActivity(
+        'agents',
+        Boolean(live || agentSnapshot?.handoffs?.length || hasBridge),
+      );
+    },
+    setAskTarget(target?: AskTarget) {
+      pendingAskTarget = target;
+      if (opened && active === 'agents') {
+        agents.openAsk(target);
+        pendingAskTarget = undefined;
+      }
     },
     dispose() {
       disposed = true;

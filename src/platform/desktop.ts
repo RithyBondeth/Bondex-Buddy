@@ -64,6 +64,24 @@ export async function observeIntegrationsChanged(
   return listen('integrations-changed', () => callback());
 }
 
+export async function observeAgentBridge(
+  callback: () => void,
+): Promise<() => void> {
+  const local = () => callback();
+  window.addEventListener('agent-bridge-update', local);
+  const native = isTauri()
+    ? await listen('agent-bridge-update', () => callback())
+    : () => {};
+  return () => {
+    window.removeEventListener('agent-bridge-update', local);
+    native();
+  };
+}
+
+export async function setPetAlertInteractive(active: boolean): Promise<void> {
+  if (isTauri()) await invoke('set_pet_alert_interactive', { active });
+}
+
 export async function observeBuddyOpen(
   callback: (tab: string) => void,
 ): Promise<() => void> {

@@ -2039,8 +2039,15 @@
 
 /* --- Agents Projects, Usage Hero & Plan Limits --- */
 .buddy-surface .agent-subtabs {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 7px;
+}
+.buddy-surface .agent-subtabs .sub-tab {
+  padding: 5px 4px;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .buddy-surface .agents-work-pane {
   display: grid;
@@ -2334,4 +2341,291 @@
 .buddy-surface .limit-reset {
   font-size: 9.5px;
   color: var(--muted);
+}
+
+/* Quick Ask, Pet Alerts & Permission Approvals */
+.buddy-surface .agent-ask-panel {
+  display: grid;
+  gap: 8px;
+}
+.buddy-surface .ask-composer {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--raised) 86%, transparent),
+    color-mix(in srgb, var(--recess) 90%, transparent)
+  );
+}
+.buddy-surface .ask-agent-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.buddy-surface .ask-agent-pill {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--recess) 70%, transparent);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 140ms var(--ease-out),
+    background 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+.buddy-surface .ask-agent-pill .agent-mascot {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+.buddy-surface .ask-agent-pill:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.buddy-surface .ask-agent-pill.is-selected {
+  border-color: var(--pocket-trim);
+  background: var(--pocket-highlight);
+  color: var(--ink);
+}
+.buddy-surface .ask-context-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--recess);
+  border: 1px solid var(--line);
+  font-size: 10px;
+  color: var(--peach);
+}
+.buddy-surface .ask-context-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buddy-surface .ask-context-clear {
+  all: unset;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.buddy-surface .ask-context-clear:hover {
+  color: var(--ink);
+}
+.buddy-surface .ask-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 40px;
+  max-height: 112px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--recess);
+  color: var(--ink);
+  font: 11.5px/1.35 inherit;
+}
+.buddy-surface .ask-input:focus {
+  outline: none;
+  border-color: var(--peach);
+}
+.buddy-surface .ask-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.buddy-surface .ask-mode-hint {
+  font-size: 10px;
+  color: var(--muted);
+}
+.buddy-surface .bridge-controls-card {
+  display: grid;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--recess) 82%, transparent);
+}
+.buddy-surface .bridge-toggles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.buddy-surface .bridge-toggle-chip {
+  all: unset;
+  box-sizing: border-box;
+  padding: 4px 5px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+.buddy-surface .bridge-toggle-chip:hover {
+  color: var(--ink);
+  border-color: var(--pocket-trim);
+}
+.buddy-surface .bridge-toggle-chip.is-on {
+  border-color: color-mix(in srgb, var(--peach) 55%, var(--line));
+  background: color-mix(in srgb, var(--peach) 16%, var(--surface));
+  color: var(--peach);
+}
+.buddy-surface .bridge-util-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.buddy-surface .bridge-util-btn {
+  all: unset;
+  box-sizing: border-box;
+  padding: 4px 5px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  background: color-mix(in srgb, var(--raised) 62%, transparent);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+.buddy-surface .bridge-util-btn:hover {
+  background: var(--raised);
+  border-color: var(--pocket-trim);
+  color: var(--ink);
+}
+.buddy-surface .bridge-util-btn:active {
+  transform: scale(0.97);
+}
+.buddy-surface .text-action {
+  all: unset;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+.buddy-surface .text-action:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+.buddy-surface .bridge-approvals,
+.buddy-surface .bridge-feed-list {
+  display: grid;
+  gap: 6px;
+}
+.buddy-surface .bridge-feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.buddy-surface .bridge-feed-head .agents-group-label {
+  margin: 0;
+}
+.buddy-surface .bridge-approval-card,
+.buddy-surface .bridge-alert-card,
+.buddy-surface .bridge-exchange {
+  display: grid;
+  gap: 5px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+.buddy-surface .bridge-approval-card {
+  border-color: color-mix(in srgb, #f5b971 65%, var(--line));
+  background: color-mix(in srgb, #f5b971 10%, var(--raised));
+}
+.buddy-surface .bridge-alert-card.is-error,
+.buddy-surface .bridge-exchange.is-error {
+  border-color: color-mix(in srgb, #f28482 60%, var(--line));
+}
+.buddy-surface .bridge-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.buddy-surface .bridge-card-head .agent-mascot {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  image-rendering: pixelated;
+}
+.buddy-surface .bridge-card-head strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.buddy-surface .bridge-card-meta {
+  flex: none;
+  font-size: 9.5px;
+  color: var(--muted);
+}
+.buddy-surface .bridge-card-body,
+.buddy-surface .bridge-prompt-line,
+.buddy-surface .bridge-reply-line {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.buddy-surface .bridge-prompt-line {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.buddy-surface .bridge-reply-line {
+  color: var(--ink);
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.buddy-surface .bridge-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.buddy-surface .bridge-deny-btn {
+  border-color: #f2848266;
+  color: #ffb8b6;
+}
+.buddy-surface .bridge-deny-btn:hover {
+  background: #f2848228;
 }

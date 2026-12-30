@@ -175,6 +175,71 @@ export interface AgentSnapshot {
   tokenUsageEnabled: boolean;
 }
 
+export type ApprovalDecision = 'allow' | 'deny' | 'defer';
+export type AlertLevel = 'info' | 'success' | 'warn' | 'error';
+
+export interface BridgePrefs {
+  messageAlerts: boolean;
+  interactiveApprovals: boolean;
+  nativeNotifications: boolean;
+  alertCommand: string;
+}
+
+export interface AgentAlert {
+  id: string;
+  agent: AgentKind | null;
+  session: string | null;
+  project: string | null;
+  title: string;
+  message: string;
+  level: AlertLevel;
+  createdAt: number;
+}
+
+export interface ApprovalRequest {
+  id: string;
+  agent: AgentKind;
+  session: string;
+  project: string;
+  tool: string;
+  summary: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface AgentCliCapability {
+  agent: AgentKind;
+  canPrompt: boolean;
+  mode: 'cli' | 'focus';
+  detail: string;
+}
+
+export interface PromptExchange {
+  id: string;
+  agent: AgentKind;
+  session: string | null;
+  project: string | null;
+  prompt: string;
+  reply: string | null;
+  status: 'running' | 'done' | 'error' | 'copied';
+  createdAt: number;
+  finishedAt: number | null;
+}
+
+export interface BridgeSnapshot {
+  prefs: BridgePrefs;
+  capabilities: AgentCliCapability[];
+  approvals: ApprovalRequest[];
+  alerts: AgentAlert[];
+  exchanges: PromptExchange[];
+}
+
+export interface AskTarget {
+  agent: AgentKind;
+  session?: string | null;
+  project?: string | null;
+}
+
 export const disconnectedAgents: AgentConnection[] = (
   Object.keys(agentNames) as AgentKind[]
 ).map((agent) => ({

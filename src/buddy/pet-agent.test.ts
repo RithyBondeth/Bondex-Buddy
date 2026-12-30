@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupWorkingAgents } from './pet-agent';
-import type { AgentKind, AgentSession } from './model';
+import { groupWorkingAgents, pickTopInteractive } from './pet-agent';
+import type { AgentKind, AgentSession, BridgeSnapshot } from './model';
 
 function session(agent: AgentKind, id: string, project: string): AgentSession {
   return {
@@ -51,5 +51,55 @@ describe('groupWorkingAgents', () => {
       ['claude', 1],
       ['codex', 1],
     ]);
+  });
+});
+
+describe('pickTopInteractive', () => {
+  const base: BridgeSnapshot = {
+    prefs: {
+      messageAlerts: true,
+      interactiveApprovals: true,
+      nativeNotifications: false,
+      alertCommand: 'bondex-buddy --buddy-alert "hi"',
+    },
+    capabilities: [],
+    approvals: [],
+    alerts: [],
+    exchanges: [],
+  };
+
+  it('prioritizes permission approvals ahead of regular message alerts', () => {
+    const withBoth: BridgeSnapshot = {
+      ...base,
+      approvals: [
+        {
+          id: 'apr-1',
+          agent: 'claude',
+          session: 's1',
+          project: 'Bondex-Buddy',
+          tool: 'Bash',
+          summary: 'Bash: npm test',
+          createdAt: 100,
+          expiresAt: 45_100,
+        },
+      ],
+      alerts: [
+        {
+          id: 'alt-1',
+          agent: 'codex',
+          session: null,
+          project: 'Bondex-Buddy',
+          title: 'Done',
+          message: 'Finished build',
+          level: 'success',
+          createdAt: 200,
+        },
+      ],
+    };
+    expect(pickTopInteractive(withBoth)?.kind).toBe('approval');
+    expect(pickTopInteractive({ ...withBoth, approvals: [] })?.kind).toBe(
+      'alert',
+    );
+    expect(pickTopInteractive(base)).toBeNull();
   });
 });

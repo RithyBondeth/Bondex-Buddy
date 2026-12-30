@@ -1,11 +1,17 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import {
   disconnectedAgents,
+  type AgentAlert,
   type AgentKind,
   type AgentSnapshot,
+  type ApprovalDecision,
+  type ApprovalRequest,
+  type BridgePrefs,
+  type BridgeSnapshot,
   type ClipboardSnapshot,
   type KeepAwakeStatus,
   type PortEntry,
+  type PromptExchange,
   type ScratchpadData,
   type Snippet,
   type SystemVitals,
@@ -334,6 +340,200 @@ export async function setAgentTokenUsage(enabled: boolean): Promise<boolean> {
     return enabled;
   }
   return invoke('set_agent_token_usage', { enabled });
+}
+
+const previewBridge: {
+  prefs: BridgePrefs;
+  approvals: ApprovalRequest[];
+  alerts: AgentAlert[];
+  exchanges: PromptExchange[];
+} = {
+  prefs: {
+    messageAlerts: true,
+    interactiveApprovals: true,
+    nativeNotifications: false,
+    alertCommand: `bondex-buddy --buddy-alert "Build finished!" --level success`,
+  },
+  approvals: [],
+  alerts: [],
+  exchanges: [],
+};
+
+function emitPreviewBridge() {
+  window.dispatchEvent(new CustomEvent('agent-bridge-update'));
+}
+
+export async function readAgentBridge(): Promise<BridgeSnapshot> {
+  if (!native) {
+    const now = Date.now();
+    previewBridge.approvals = previewBridge.approvals.filter(
+      (a) => now < a.expiresAt,
+    );
+    return {
+      prefs: { ...previewBridge.prefs },
+      capabilities: [
+        {
+          agent: 'claude',
+          canPrompt: true,
+          mode: 'cli',
+          detail: 'Direct prompt & reply via local CLI',
+        },
+        {
+          agent: 'codex',
+          canPrompt: true,
+          mode: 'cli',
+          detail: 'Direct prompt & reply via local CLI',
+        },
+        {
+          agent: 'gemini',
+          canPrompt: true,
+          mode: 'cli',
+          detail: 'Direct prompt & reply via local CLI',
+        },
+        {
+          agent: 'antigravity',
+          canPrompt: true,
+          mode: 'focus',
+          detail: 'Copies prompt & focuses Antigravity',
+        },
+        {
+          agent: 'cursor',
+          canPrompt: true,
+          mode: 'focus',
+          detail: 'Copies prompt & focuses Cursor',
+        },
+      ],
+      approvals: structuredClone(previewBridge.approvals),
+      alerts: structuredClone(previewBridge.alerts),
+      exchanges: structuredClone(previewBridge.exchanges),
+    };
+  }
+  return invoke('agent_bridge_snapshot');
+}
+
+export async function setAgentBridgePrefs(
+  patch: Partial<
+    Pick<
+      BridgePrefs,
+      'messageAlerts' | 'interactiveApprovals' | 'nativeNotifications'
+    >
+  >,
+): Promise<BridgePrefs> {
+  if (!native) {
+    if (patch.messageAlerts !== undefined)
+      previewBridge.prefs.messageAlerts = patch.messageAlerts;
+    if (patch.interactiveApprovals !== undefined)
+      previewBridge.prefs.interactiveApprovals = patch.interactiveApprovals;
+    if (patch.nativeNotifications !== undefined)
+      previewBridge.prefs.nativeNotifications = patch.nativeNotifications;
+    emitPreviewBridge();
+    return { ...previewBridge.prefs };
+  }
+  return invoke('set_agent_bridge_prefs', {
+    messageAlerts: patch.messageAlerts ?? null,
+    interactiveApprovals: patch.interactiveApprovals ?? null,
+    nativeNotifications: patch.nativeNotifications ?? null,
+  });
+}
+
+export async function respondApproval(
+  id: string,
+  decision: ApprovalDecision,
+): Promise<void> {
+  if (!native) {
+    previewBridge.approvals = previewBridge.approvals.filter(
+      (a) => a.id !== id,
+    );
+    emitPreviewBridge();
+    return;
+  }
+  await invoke('agent_respond_approval', { id, decision });
+}
+
+export async function dismissAgentAlert(id: string): Promise<void> {
+  if (!native) {
+    previewBridge.alerts =
+      id === '*' ? [] : previewBridge.alerts.filter((a) => a.id !== id);
+    emitPreviewBridge();
+    return;
+  }
+  await invoke('agent_dismiss_alert', { id });
+}
+
+export async function sendTestAgentAlert(
+  kind: 'alert' | 'approval',
+): Promise<void> {
+  if (!native) {
+    const now = Date.now();
+    if (kind === 'approval') {
+      previewBridge.approvals.unshift({
+        id: `test-${now}`,
+        agent: 'claude',
+        session: 'preview',
+        project: 'Bondex-Buddy',
+        tool: 'Bash',
+        summary: 'Bash: npm test (preview prompt — safe to test Allow/Deny)',
+        createdAt: now,
+        expiresAt: now + 45_000,
+      });
+    } else {
+      previewBridge.alerts.unshift({
+        id: `test-${now}`,
+        agent: 'antigravity',
+        session: null,
+        project: 'Bondex-Buddy',
+        title: 'Agent ready',
+        message:
+          'All 48 Rust tests and 74 frontend tests passed — ready for your next prompt!',
+        level: 'success',
+        createdAt: now,
+      });
+    }
+    emitPreviewBridge();
+    return;
+  }
+  await invoke('agent_send_test_alert', { kind });
+}
+
+export async function sendAgentPrompt(input: {
+  agent: AgentKind;
+  prompt: string;
+  session?: string | null;
+  project?: string | null;
+}): Promise<PromptExchange> {
+  if (!native) {
+    const now = Date.now();
+    const exchange: PromptExchange = {
+      id: `ask-${now}`,
+      agent: input.agent,
+      session: input.session ?? null,
+      project: input.project ?? null,
+      prompt: input.prompt.trim(),
+      reply: `Preview reply from ${input.agent}: received "${input.prompt.trim().slice(0, 80)}". Run in desktop app to invoke your real local CLI.`,
+      status: 'done',
+      createdAt: now,
+      finishedAt: now,
+    };
+    previewBridge.exchanges.unshift(exchange);
+    previewBridge.alerts.unshift({
+      id: `reply-${now}`,
+      agent: input.agent,
+      session: input.session ?? null,
+      project: input.project ?? null,
+      title: `${input.agent} replied`,
+      message: exchange.reply ?? '',
+      level: 'success',
+      createdAt: now,
+    });
+    emitPreviewBridge();
+    return exchange;
+  }
+  return invoke('agent_send_prompt', {
+    agent: input.agent,
+    prompt: input.prompt,
+    session: input.session ?? null,
+    project: input.project ?? null,
+  });
 }
 
 export interface LaunchAtLoginState {

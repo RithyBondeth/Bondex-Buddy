@@ -43,6 +43,7 @@ pub struct LocalSession {
     pub agent: String,
     pub session: String,
     pub project: String,
+    pub cwd: Option<PathBuf>,
     pub model: Option<String>,
     pub updated_at: u64,
     pub requests: u32,
@@ -201,6 +202,7 @@ fn parse_codex_file(
         .map(valid_session_id)
         .unwrap_or_else(|| "codex-session".into());
     let mut project = None;
+    let mut cwd_path: Option<PathBuf> = None;
     let mut model = None;
 
     for line in head.split(|b| *b == b'\n').take(120) {
@@ -216,8 +218,13 @@ fn parse_codex_file(
                 if let Some(id) = pl["id"].as_str().or_else(|| pl["session_id"].as_str()) {
                     session_id = valid_session_id(id);
                 }
-                if project.is_none() {
-                    project = pl["cwd"].as_str().and_then(basename_from_path);
+                if let Some(raw_cwd) = pl["cwd"].as_str() {
+                    if cwd_path.is_none() {
+                        cwd_path = Some(PathBuf::from(raw_cwd));
+                    }
+                    if project.is_none() {
+                        project = basename_from_path(raw_cwd);
+                    }
                 }
             }
             Some("turn_context") => {
@@ -228,8 +235,13 @@ fn parse_codex_file(
                         .map(|m| clean_label(m, 80))
                         .filter(|m| !m.is_empty());
                 }
-                if project.is_none() {
-                    project = pl["cwd"].as_str().and_then(basename_from_path);
+                if let Some(raw_cwd) = pl["cwd"].as_str() {
+                    if cwd_path.is_none() {
+                        cwd_path = Some(PathBuf::from(raw_cwd));
+                    }
+                    if project.is_none() {
+                        project = basename_from_path(raw_cwd);
+                    }
                 }
             }
             _ => {}
@@ -320,6 +332,7 @@ fn parse_codex_file(
         agent: "codex".into(),
         session: session_id,
         project: project.unwrap_or_else(|| "Codex session".into()),
+        cwd: cwd_path,
         model,
         updated_at: modified,
         requests: requests.max(1),
@@ -425,17 +438,24 @@ fn parse_claude_file(
         .map(valid_session_id)
         .unwrap_or_else(|| "claude-session".into());
     let mut project = None;
+    let mut cwd_path: Option<PathBuf> = None;
     let mut model = None;
     let mut requests: u32 = 0;
     let mut tool_calls: u32 = 0;
     let mut messages: HashMap<String, Tokens> = HashMap::new();
 
     for line in head.split(|b| *b == b'\n').take(40) {
-        if project.is_none()
+        if (project.is_none() || cwd_path.is_none())
             && line.windows(b"\"cwd\"".len()).any(|w| w == b"\"cwd\"")
             && let Ok(value) = serde_json::from_slice::<Value>(line)
+            && let Some(raw_cwd) = value["cwd"].as_str()
         {
-            project = value["cwd"].as_str().and_then(basename_from_path);
+            if cwd_path.is_none() {
+                cwd_path = Some(PathBuf::from(raw_cwd));
+            }
+            if project.is_none() {
+                project = basename_from_path(raw_cwd);
+            }
         }
     }
 
@@ -450,8 +470,13 @@ fn parse_claude_file(
         let Ok(value) = serde_json::from_slice::<Value>(line) else {
             continue;
         };
-        if project.is_none() {
-            project = value["cwd"].as_str().and_then(basename_from_path);
+        if let Some(raw_cwd) = value["cwd"].as_str() {
+            if cwd_path.is_none() {
+                cwd_path = Some(PathBuf::from(raw_cwd));
+            }
+            if project.is_none() {
+                project = basename_from_path(raw_cwd);
+            }
         }
         match value["type"].as_str() {
             Some("user") => {
@@ -508,6 +533,7 @@ fn parse_claude_file(
         agent: "claude".into(),
         session,
         project: project.unwrap_or_else(|| project_from_slug(slug)),
+        cwd: cwd_path,
         model,
         updated_at: modified,
         requests: requests.max(1),
@@ -635,6 +661,7 @@ fn parse_antigravity_file(path: &Path, session_dir: &str, modified: u64) -> Opti
         agent: "antigravity".into(),
         session: valid_session_id(session_dir),
         project: project.unwrap_or_else(|| "Antigravity".into()),
+        cwd: None,
         model,
         updated_at: modified,
         requests: requests.max(1),
@@ -758,6 +785,7 @@ fn scan_cursor(home: &Path, now: u64) -> Vec<LocalSession> {
                 agent: "cursor".into(),
                 session: valid_session_id(&id),
                 project: project_from_slug(&slug),
+                cwd: None,
                 model: None,
                 updated_at: modified,
                 requests: requests.max(1),
@@ -776,15 +804,20 @@ fn scan_gemini(root: &Path, now: u64) -> Vec<LocalSession> {
         return Vec::new();
     }
     let cutoff = now.saturating_sub(SCAN_WINDOW_MS);
-    let mut candidates: Vec<(u64, String, PathBuf)> = Vec::new();
+    let mut candidates: Vec<(u64, String, Option<PathBuf>, PathBuf)> = Vec::new();
     for dir in fs::read_dir(&tmp).ok().into_iter().flatten().flatten() {
         if !dir.file_type().is_ok_and(|k| k.is_dir()) {
             continue;
         }
-        let project = fs::read_to_string(dir.path().join(".project_root"))
+        let raw_root = fs::read_to_string(dir.path().join(".project_root"))
             .ok()
-            .and_then(|raw| basename_from_path(&raw))
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let project = raw_root
+            .as_deref()
+            .and_then(basename_from_path)
             .unwrap_or_else(|| clean_label(&dir.file_name().to_string_lossy(), 80));
+        let cwd_path = raw_root.map(PathBuf::from);
         let chats = dir.path().join("chats");
         if !chats.is_dir() {
             continue;
@@ -798,16 +831,16 @@ fn scan_gemini(root: &Path, now: u64) -> Vec<LocalSession> {
             if let Ok(meta) = file.metadata() {
                 let m = mtime_ms(&meta);
                 if m >= cutoff {
-                    candidates.push((m, project.clone(), path));
+                    candidates.push((m, project.clone(), cwd_path.clone(), path));
                 }
             }
         }
     }
-    candidates.sort_by_key(|(m, _, _)| std::cmp::Reverse(*m));
+    candidates.sort_by_key(|(m, _, _, _)| std::cmp::Reverse(*m));
     candidates
         .into_iter()
         .take(MAX_FILES_PER_PROVIDER)
-        .filter_map(|(modified, project, path)| {
+        .filter_map(|(modified, project, cwd_path, path)| {
             let (_, tail, partial) = read_head_and_tail(&path)?;
             let mut lines = tail.split(|b| *b == b'\n');
             if partial {
@@ -850,6 +883,7 @@ fn scan_gemini(root: &Path, now: u64) -> Vec<LocalSession> {
                 agent: "gemini".into(),
                 session,
                 project,
+                cwd: cwd_path,
                 model,
                 updated_at: modified,
                 requests: requests.max(1),

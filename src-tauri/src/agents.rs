@@ -41,6 +41,40 @@ impl AgentSetup {
         }
     }
 
+    pub fn resolve_project_cwd(
+        &self,
+        agent: &str,
+        session: Option<&str>,
+        project: Option<&str>,
+    ) -> Option<PathBuf> {
+        let cache = self.local_cache.lock().ok()?;
+        let data = &cache.as_ref()?.data;
+        if let Some(sid) = session
+            && let Some(found) = data
+                .sessions
+                .iter()
+                .find(|s| s.agent == agent && s.session == sid && s.cwd.is_some())
+        {
+            return found.cwd.clone();
+        }
+        if let Some(proj) = project {
+            let needle = proj.to_ascii_lowercase();
+            if let Some(found) = data.sessions.iter().find(|s| {
+                s.agent == agent && s.project.to_ascii_lowercase() == needle && s.cwd.is_some()
+            }) {
+                return found.cwd.clone();
+            }
+            if let Some(found) = data
+                .sessions
+                .iter()
+                .find(|s| s.project.to_ascii_lowercase() == needle && s.cwd.is_some())
+            {
+                return found.cwd.clone();
+            }
+        }
+        None
+    }
+
     fn discover_local(&self, connected: &[&str], now: u64, include_tokens: bool) -> LocalDiscovery {
         let key = format!("{}:{include_tokens}", connected.join(","));
         if let Ok(slot) = self.local_cache.lock()
@@ -258,7 +292,18 @@ fn remaining_hooks(entries: &mut Vec<Value>, agent: &str, event: &str) -> Result
     Ok(())
 }
 
+#[cfg(test)]
 fn edit_hooks(value: &mut Value, agent: &str, command: &str, install: bool) -> Result<(), String> {
+    edit_hooks_with_timeout(value, agent, command, install, false)
+}
+
+fn edit_hooks_with_timeout(
+    value: &mut Value,
+    agent: &str,
+    command: &str,
+    install: bool,
+    interactive_approvals: bool,
+) -> Result<(), String> {
     let root = value.as_object_mut().ok_or("Settings must be an object")?;
     if agent == "cursor" && install {
         root.entry("version").or_insert_with(|| json!(1));
@@ -285,7 +330,16 @@ fn edit_hooks(value: &mut Value, agent: &str, command: &str, install: bool) -> R
             )?;
         }
         if install {
-            let timeout = if agent == "gemini" { 2000 } else { 2 };
+            let timeout = if agent == "gemini" {
+                2000
+            } else if *event == "PermissionRequest"
+                && interactive_approvals
+                && matches!(agent, "claude" | "codex")
+            {
+                60
+            } else {
+                2
+            };
             let mut hook = json!({"type":"command", "command":event_command(command, agent, event), "timeout":timeout});
             if agent == "gemini" {
                 hook["name"] = json!(format!("Bondex Buddy ({event})"));
@@ -517,6 +571,10 @@ fn parse_signal(
     })
 }
 
+pub fn data_dir_pub() -> Result<PathBuf, String> {
+    data_dir()
+}
+
 fn data_dir() -> Result<PathBuf, String> {
     Ok(dirs::data_dir()
         .ok_or("App data folder unavailable")?
@@ -530,15 +588,10 @@ pub fn handle_hook_cli() -> bool {
     if args.get(1).map(String::as_str) != Some(MARKER) {
         return false;
     }
-    // Give providers with a JSON output contract their neutral response.
     let agent = args.get(2).map(String::as_str).unwrap_or("");
     let explicit = args.get(3).map(String::as_str);
-    match (agent, explicit) {
-        ("antigravity", Some("Stop")) => println!(r#"{{"decision":"stop"}}"#),
-        ("cursor", Some("beforeSubmitPrompt")) => println!(r#"{{"continue":true}}"#),
-        ("antigravity" | "cursor" | "gemini", _) => println!("{{}}"),
-        _ => {}
-    }
+    let mut approval_stdout: Option<String> = None;
+
     let _ = (|| -> Result<(), String> {
         let received_at = now_ms();
         let mut raw = Vec::new();
@@ -550,6 +603,11 @@ pub fn handle_hook_cli() -> bool {
             return Ok(());
         }
         let value: Value = serde_json::from_slice(&raw).map_err(|error| error.to_string())?;
+        let hook_event_name = if agent == "antigravity" {
+            explicit.unwrap_or("")
+        } else {
+            value["hook_event_name"].as_str().unwrap_or("")
+        };
         if let Some(mut event) = parse_signal(agent, &value, explicit, received_at) {
             let folder = data_dir()?;
             if matches!(agent, "codex" | "claude")
@@ -575,10 +633,75 @@ pub fn handle_hook_cli() -> bool {
                 event.usage.recent_tokens_only = partial;
                 event.usage.token_signal_at = Some(received_at);
             }
+            let event_session = event.session.clone();
+            let event_project = event.project.clone();
+            let event_status = event.status.clone();
+            let event_activity = event.activity.clone();
             write_event(&folder, event)?;
+
+            // Optional interactive permission prompt directly on the pet.
+            if hook_event_name == "PermissionRequest" {
+                approval_stdout = crate::agent_bridge::wait_for_pet_approval(
+                    &folder,
+                    agent,
+                    &event_session,
+                    &event_project,
+                    &value,
+                );
+            }
+
+            // Optional pet alert bubble with short message preview when a turn completes,
+            // asks for input, or errors.
+            if approval_stdout.is_none()
+                && crate::agent_bridge::message_alerts_enabled(&folder)
+                && matches!(event_status.as_str(), "done" | "needsInput" | "error")
+                && (hook_event_name != "PermissionRequest"
+                    || !crate::agent_bridge::interactive_approvals_enabled(&folder))
+            {
+                let snippet = crate::agent_bridge::extract_hook_alert_message(
+                    agent,
+                    hook_event_name,
+                    &event_session,
+                    &value,
+                )
+                .unwrap_or_else(|| event_activity.clone());
+                let level = match event_status.as_str() {
+                    "error" => "error",
+                    "needsInput" => "warn",
+                    _ => "success",
+                };
+                let title = match event_status.as_str() {
+                    "error" => "Agent error",
+                    "needsInput" => "Needs your input",
+                    _ => "Response ready",
+                };
+                let alert = crate::agent_bridge::AgentAlert {
+                    id: format!("hook-{}-{received_at}", std::process::id()),
+                    agent: Some(agent.into()),
+                    session: Some(event_session),
+                    project: Some(event_project),
+                    title: title.into(),
+                    message: snippet,
+                    level: level.into(),
+                    created_at: received_at,
+                };
+                let _ = crate::agent_bridge::write_alert(&folder, &alert);
+            }
         }
         Ok(())
     })();
+
+    if let Some(decision_json) = approval_stdout {
+        println!("{decision_json}");
+    } else {
+        // Give providers with a JSON output contract their neutral response.
+        match (agent, explicit) {
+            ("antigravity", Some("Stop")) => println!(r#"{{"decision":"stop"}}"#),
+            ("cursor", Some("beforeSubmitPrompt")) => println!(r#"{{"continue":true}}"#),
+            ("antigravity" | "cursor" | "gemini", _) => println!("{{}}"),
+            _ => {}
+        }
+    }
     true
 }
 
@@ -1322,6 +1445,24 @@ pub fn agent_connect_all(
     Ok(result)
 }
 
+pub fn resync_permission_hooks(state: &AgentSetup) -> Result<(), String> {
+    let _guard = state.setup.lock().map_err(|e| e.to_string())?;
+    for agent in ["claude", "codex"] {
+        let Ok(path) = config_path(agent) else {
+            continue;
+        };
+        let Ok(command) = hook_command(agent) else {
+            continue;
+        };
+        if let Ok((_, settings)) = read_config(&path)
+            && installed(&settings, agent, &command)
+        {
+            let _ = update_config(&path, agent, &command, true);
+        }
+    }
+    Ok(())
+}
+
 fn update_config(path: &Path, agent: &str, command: &str, connect: bool) -> Result<(), String> {
     // Replace the actual managed file, preserving a dotfile manager's symlink.
     let target = match fs::symlink_metadata(path) {
@@ -1337,7 +1478,10 @@ fn update_config(path: &Path, agent: &str, command: &str, connect: bool) -> Resu
         return Ok(());
     }
     let (previous, mut value) = read_config(path)?;
-    edit_hooks(&mut value, agent, command, connect)?;
+    let interactive_approvals = data_dir()
+        .ok()
+        .is_some_and(|dir| crate::agent_bridge::interactive_approvals_enabled(&dir));
+    edit_hooks_with_timeout(&mut value, agent, command, connect, interactive_approvals)?;
     let updated = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
     if updated.len() as u64 > LIMIT {
         return Err(

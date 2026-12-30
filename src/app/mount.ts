@@ -39,7 +39,9 @@ import {
   openBuddyPanel,
   openSettingsWindow,
   setCompanionOpen,
+  setPetAlertInteractive,
   observeBuddyOpen,
+  observeAgentBridge,
   observeIntegrationsChanged,
 } from '../platform/desktop';
 import {
@@ -47,9 +49,20 @@ import {
   type PocketTab,
   type PocketView,
 } from '../buddy/companion';
-import { readAgents, setKeepAwake } from '../buddy/api';
+import {
+  dismissAgentAlert,
+  readAgentBridge,
+  readAgents,
+  respondApproval,
+  setKeepAwake,
+} from '../buddy/api';
 import { icon } from '../buddy/icons';
-import type { AgentSession, AgentSnapshot } from '../buddy/model';
+import type {
+  AgentSession,
+  AgentSnapshot,
+  AskTarget,
+  BridgeSnapshot,
+} from '../buddy/model';
 import { createPetAgentThought } from '../buddy/pet-agent';
 import {
   observeHabitatSettings,
@@ -149,7 +162,26 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   pouchCue.setAttribute('aria-hidden', 'true');
   const pouchText = document.createElement('span');
   pouchCue.append(icon('files'), pouchText);
-  const agentThought = createPetAgentThought();
+  const agentThought = createPetAgentThought({
+    async onApprove(id, decision) {
+      await respondApproval(id, decision);
+      if (decision === 'allow' && engine.interact(Date.now())) {
+        moodStartedAt = performance.now();
+        clearTimeout(greetingEnd);
+        greetingEnd = setTimeout(render, 1800);
+        audio.chime();
+      }
+      void updateBridge();
+    },
+    async onDismissAlert(id) {
+      await dismissAgentAlert(id);
+      void updateBridge();
+    },
+    onReply(target: AskTarget) {
+      pocket.setAskTarget(target);
+      void changePocket(true, 'agents', 'ask');
+    },
+  });
   const announcement = document.createElement('span');
   announcement.className = 'sr-only';
   announcement.setAttribute('role', 'status');
@@ -160,6 +192,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     pouchCue,
     agentThought.label,
     agentThought.pair,
+    agentThought.bubble,
     announcement,
   );
   root.replaceChildren(habitat);
@@ -178,6 +211,11 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   let waterLaunchPending = false;
   let browserWaterUntil = 0;
   let latestSnapshot: AgentSnapshot | null = null;
+  let latestBridge: BridgeSnapshot | null = null;
+  let bridgeReadPending = false;
+  let lastAlertInteractive: boolean | undefined;
+  let bridgeSeeded = false;
+  const seenBridgeIds = new Set<string>();
   let handoff: AgentSession | undefined;
   let keepAwakeActive = false;
   let focusHeldAwake = false;
@@ -267,6 +305,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     },
     refreshAgents() {
       void updateAgentCue();
+      void updateBridge();
     },
     getWellness() {
       return {
@@ -502,11 +541,24 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       companionOpen ||
       pouchHovered ||
       due.length > 0 ||
+      agentThought.isInteractive() ||
       agentCue === 'needsInput' ||
       agentCue === 'working' ||
       snapshot.mood === 'Happy' ||
       (snapshot.timer?.phase === 'Focus' &&
         snapshot.timer.status === 'running');
+    const alertInteractive =
+      agentThought.isInteractive() &&
+      !companionOpen &&
+      !showWater &&
+      !pouchHovered &&
+      !pouchStatus &&
+      due.length === 0;
+    habitat.classList.toggle('has-pet-alert', alertInteractive);
+    if (lastAlertInteractive !== alertInteractive) {
+      lastAlertInteractive = alertInteractive;
+      enqueue(() => setPetAlertInteractive(alertInteractive));
+    }
     if (
       habitatVisible &&
       !companionOpen &&
@@ -885,19 +937,24 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       agentCue === 'working' ||
       agentCue === 'needsInput' ||
       agentCue === 'error';
+    const hasBridgeAlert = Boolean(
+      latestBridge?.approvals.length || latestBridge?.alerts.length,
+    );
     const view = nextReminder
       ? 'reminder'
       : showWater
         ? 'water'
-        : handoff
-          ? 'handoffs'
-          : undefined;
+        : hasBridgeAlert
+          ? 'ask'
+          : handoff
+            ? 'handoffs'
+            : undefined;
     const tab =
       nextReminder || showWater
         ? 'focus'
         : recentFiles
           ? 'files'
-          : handoff || liveAgent
+          : hasBridgeAlert || handoff || liveAgent
             ? 'agents'
             : 'focus';
     void changePocket(!companionOpen, tab, view);
@@ -1096,15 +1153,68 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       cueReadPending = false;
     }
   };
+  const updateBridge = async () => {
+    if (disposed || bridgeReadPending) return;
+    bridgeReadPending = true;
+    try {
+      const bridge = await readAgentBridge();
+      if (disposed) return;
+      const incoming = [
+        ...bridge.approvals.map((a) => `apr:${a.id}`),
+        ...bridge.alerts.map((a) => `alt:${a.id}`),
+      ];
+      let hasNew = false;
+      for (const id of incoming) {
+        if (!seenBridgeIds.has(id)) {
+          seenBridgeIds.add(id);
+          if (bridgeSeeded) hasNew = true;
+        }
+      }
+      bridgeSeeded = true;
+      if (seenBridgeIds.size > 128) {
+        seenBridgeIds.clear();
+        for (const id of incoming) seenBridgeIds.add(id);
+      }
+      if (hasNew) {
+        audio.chime(bridge.alerts[0]?.level === 'success');
+        if (engine.interact(Date.now())) {
+          moodStartedAt = performance.now();
+          clearTimeout(greetingEnd);
+          greetingEnd = setTimeout(render, 2000);
+        }
+      }
+      latestBridge = bridge;
+      agentAnnouncement = agentThought.updateBridge(bridge);
+      pocket.setBridge(bridge);
+      render();
+    } catch {
+      if (disposed) return;
+      latestBridge = null;
+      agentThought.updateBridge(null);
+      pocket.setBridge(null);
+    } finally {
+      bridgeReadPending = false;
+    }
+  };
   void updateAgentCue();
-  const agentInterval = setInterval(() => void updateAgentCue(), 2500);
+  void updateBridge();
+  const agentInterval = setInterval(() => {
+    void updateAgentCue();
+    void updateBridge();
+  }, 2500);
+  const unsubscribeBridge = await observeAgentBridge(() => {
+    void updateBridge();
+    void updateAgentCue();
+  });
   const unsubscribeIntegrations = await observeIntegrationsChanged(() => {
     void updateAgentCue();
+    void updateBridge();
   });
   const dispose = () => {
     disposed = true;
     clearInterval(interval);
     clearInterval(agentInterval);
+    unsubscribeBridge();
     unsubscribeIntegrations();
     clearTimeout(greetingEnd);
     clearTimeout(pouchCueTimer);
