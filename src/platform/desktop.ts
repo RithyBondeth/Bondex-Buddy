@@ -1,6 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { CompanionId } from '../engine/companions';
 import type { ActivityReading } from '../engine/spirit';
+import type { PointerAttention } from '../rendering/pet-actions';
 import { restingPlay, type PetPlay } from '../rendering/playful';
 
 export const isDesktop = isTauri;
@@ -165,6 +167,24 @@ export async function observeHover(
   return listen<boolean>('habitat-hover', ({ payload }) => onHover(payload));
 }
 
+export async function observeCursor(
+  onCursor: (cursor: PointerAttention | null) => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  return listen<PointerAttention | null>('habitat-cursor', ({ payload }) =>
+    onCursor(payload),
+  );
+}
+
+export async function observeDragging(
+  onDragging: (dragging: boolean) => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  return listen<boolean>('habitat-dragging', ({ payload }) =>
+    onDragging(payload),
+  );
+}
+
 export async function observeAgentHover(
   onHover: (inside: boolean) => void,
 ): Promise<() => void> {
@@ -198,6 +218,9 @@ export async function setPlayContext(
   reduced: boolean,
 ): Promise<void> {
   if (isTauri()) await invoke('set_play_context', { quiet, reduced });
+}
+export async function setPlayCompanion(companion: CompanionId): Promise<void> {
+  if (isTauri()) await invoke('set_play_companion', { companion });
 }
 export async function setPlayfulRoaming(enabled: boolean): Promise<void> {
   if (isTauri()) await invoke('set_playful_roaming', { enabled });

@@ -28,7 +28,7 @@ import { companionNames, type CompanionId } from '../engine/companions';
 import { companionArt } from '../rendering/companion-art';
 import { tasksView, type TaskControls } from './tasks-view';
 import { pouchView } from './pouch-view';
-import { abilityNames } from '../../website/shared/abilities';
+import { abilityNames, trickNames } from '../../website/shared/abilities';
 import {
   FOCUS_PRESETS,
   type FocusPreset,
@@ -110,6 +110,8 @@ export function createCompanionPocket(
     tasks: TaskControls;
     dismissHandoff(item: AgentSession): void;
     replayAbility(): void;
+    replayTrick(): void;
+    headPat(): void;
     water(action: WaterAction): void;
     togglePocketSize(): void;
     selectPreset(preset: FocusPreset): void;
@@ -492,8 +494,24 @@ export function createCompanionPocket(
         title: `Play ${abilityNames[currentCompanion]}`,
         subtitle: `${companionNames[currentCompanion]}’s signature animation`,
         iconName: 'spark',
-        keywords: 'ability animation trick play',
+        keywords: 'ability animation signature play action',
         run: () => controls.replayAbility(),
+      },
+      {
+        id: 'trick',
+        title: `Do ${trickNames[currentCompanion]}`,
+        subtitle: `Play ${companionNames[currentCompanion]}’s stationary trick`,
+        iconName: 'spark',
+        keywords: 'trick fidget idle action play still',
+        run: () => controls.replayTrick(),
+      },
+      {
+        id: 'head-pat',
+        title: `Pet ${companionNames[currentCompanion]}`,
+        subtitle: 'Give a warm head-pat and affection burst',
+        iconName: 'heart',
+        keywords: 'pet pat love heart interact affection',
+        run: () => controls.headPat(),
       },
       {
         id: 'toggle-size',
@@ -749,9 +767,14 @@ export function createCompanionPocket(
         run: () => controls.togglePocketSize(),
       },
       {
-        iconName: 'heart',
+        iconName: 'spark',
         title: abilityNames[currentCompanion],
         run: () => controls.replayAbility(),
+      },
+      {
+        iconName: 'heart',
+        title: `Pet ${companionNames[currentCompanion]}`,
+        run: () => controls.headPat(),
       },
       {
         iconName: 'settings',

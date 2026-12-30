@@ -1,3 +1,4 @@
+use serde::Serialize;
 use std::{
     sync::{
         Mutex,
@@ -13,6 +14,63 @@ pub const MASK_WIDTH: usize = 110;
 pub const MASK_HEIGHT: usize = 100;
 const LOGICAL_WIDTH: f64 = 220.0;
 const LOGICAL_HEIGHT: f64 = 200.0;
+const PET_CENTER_X: f64 = 110.0;
+const PET_CENTER_Y: f64 = 148.0;
+const PROXIMITY_RADIUS: f64 = 190.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CursorAttention {
+    x: f64,
+    y: f64,
+    inside: bool,
+    near: bool,
+}
+
+fn cursor_attention(
+    pet_x: f64,
+    pet_y: f64,
+    scale: f64,
+    inside_sprite: bool,
+    tools_open: bool,
+) -> Option<CursorAttention> {
+    if tools_open || !scale.is_finite() || scale <= 0.0 || !pet_x.is_finite() || !pet_y.is_finite()
+    {
+        return None;
+    }
+    let lx = pet_x / scale;
+    let ly = pet_y / scale;
+    let dx = lx - PET_CENTER_X;
+    let dy = ly - PET_CENTER_Y;
+    let dist = dx.hypot(dy);
+    if !inside_sprite && dist > PROXIMITY_RADIUS {
+        return None;
+    }
+    let radius = if inside_sprite {
+        56.0
+    } else {
+        PROXIMITY_RADIUS
+    };
+    Some(CursorAttention {
+        x: (dx / radius).clamp(-1.0, 1.0),
+        y: (dy / radius).clamp(-1.0, 1.0),
+        inside: inside_sprite,
+        near: true,
+    })
+}
+
+fn attention_changed(previous: Option<CursorAttention>, next: Option<CursorAttention>) -> bool {
+    match (previous, next) {
+        (None, None) => false,
+        (Some(a), Some(b)) => {
+            a.inside != b.inside
+                || a.near != b.near
+                || (a.x - b.x).abs() >= 0.025
+                || (a.y - b.y).abs() >= 0.025
+        }
+        _ => true,
+    }
+}
 
 #[derive(Default)]
 pub struct ShellState {
@@ -288,6 +346,7 @@ pub fn start_hit_testing(window: WebviewWindow) {
         let mut ignoring = None;
         let mut hovered = false;
         let mut agent_hovered = false;
+        let mut last_cursor: Option<CursorAttention> = None;
         let mut was_visible = false;
         let mut ticks = 0;
         let mut ghosted = false;
@@ -316,6 +375,9 @@ pub fn start_hit_testing(window: WebviewWindow) {
                 if agent_hovered {
                     agent_hovered = false;
                     let _ = window.emit("habitat-agent-hover", false);
+                }
+                if last_cursor.take().is_some() {
+                    let _ = window.emit("habitat-cursor", Option::<CursorAttention>::None);
                 }
                 thread::sleep(Duration::from_millis(250));
                 continue;
@@ -363,8 +425,17 @@ pub fn start_hit_testing(window: WebviewWindow) {
                     agent_hovered = over_agent_pair;
                     let _ = window.emit("habitat-agent-hover", agent_hovered);
                 }
+                let sprite_hit = state
+                    .mask
+                    .lock()
+                    .is_ok_and(|mask| hits_mask(&mask, pet_x, pet_y, scale));
+                let next_cursor = cursor_attention(pet_x, pet_y, scale, sprite_hit, tools_open);
+                if attention_changed(last_cursor, next_cursor) {
+                    last_cursor = next_cursor;
+                    let _ = window.emit("habitat-cursor", next_cursor);
+                }
                 let hit = state.mask.lock().is_ok_and(|mask| {
-                    (hits_mask(&mask, pet_x, pet_y, scale)
+                    (sprite_hit
                         && !(!tools_open
                             && state.ghost_enabled.load(Ordering::Relaxed)
                             && state.working.load(Ordering::Relaxed)
@@ -518,5 +589,20 @@ mod tests {
             dock_position(100, 50, 100, 100, 1.0),
             PhysicalPosition::new(100, 50)
         );
+    }
+
+    #[test]
+    fn cursor_attention_tracks_transient_proximity_and_ignores_distant_pointers() {
+        let near = cursor_attention(200.0, 148.0, 1.0, false, false).unwrap();
+        assert!(near.near && !near.inside);
+        assert!(near.x > 0.0 && near.x <= 1.0);
+        assert_eq!(near.y, 0.0);
+
+        let inside = cursor_attention(110.0, 148.0, 1.0, true, false).unwrap();
+        assert!(inside.near && inside.inside);
+        assert_eq!((inside.x, inside.y), (0.0, 0.0));
+
+        assert!(cursor_attention(500.0, 148.0, 1.0, false, false).is_none());
+        assert!(cursor_attention(110.0, 148.0, 1.0, true, true).is_none());
     }
 }

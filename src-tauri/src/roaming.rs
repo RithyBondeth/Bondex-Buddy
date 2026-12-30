@@ -3,11 +3,128 @@ use serde::Serialize;
 use std::{
     sync::{
         Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
     },
     time::Instant,
 };
 use tauri::{Emitter, Manager, PhysicalPosition, WebviewWindow};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+enum RoamStyle {
+    Fox = 0,
+    Cat = 1,
+    Bunny = 2,
+    Floater = 3,
+    Climber = 4,
+    Flyer = 5,
+    Heavy = 6,
+    Agile = 7,
+}
+
+impl RoamStyle {
+    fn from_companion(id: &str) -> Self {
+        match id {
+            "moon" => Self::Cat,
+            "moss" => Self::Bunny,
+            "blue-jelly" => Self::Floater,
+            "spider-man" => Self::Climber,
+            "iron-man" => Self::Flyer,
+            "hulk" => Self::Heavy,
+            "thor" | "captain-america" | "black-widow" | "hawkeye" => Self::Agile,
+            _ => Self::Fox,
+        }
+    }
+
+    fn from_raw(raw: u8) -> Self {
+        match raw {
+            1 => Self::Cat,
+            2 => Self::Bunny,
+            3 => Self::Floater,
+            4 => Self::Climber,
+            5 => Self::Flyer,
+            6 => Self::Heavy,
+            7 => Self::Agile,
+            _ => Self::Fox,
+        }
+    }
+
+    fn run_speed(self) -> f64 {
+        match self {
+            Self::Fox => 124.0,
+            Self::Cat => 98.0,
+            Self::Bunny => 120.0,
+            Self::Floater => 84.0,
+            Self::Climber => 138.0,
+            Self::Flyer => 146.0,
+            Self::Heavy => 98.0,
+            Self::Agile => 130.0,
+        }
+    }
+
+    fn walk_speed(self) -> f64 {
+        match self {
+            Self::Fox => 66.0,
+            Self::Cat => 56.0,
+            Self::Bunny => 70.0,
+            Self::Floater => 54.0,
+            Self::Climber => 76.0,
+            Self::Flyer => 82.0,
+            Self::Heavy => 58.0,
+            Self::Agile => 72.0,
+        }
+    }
+
+    fn climb_speeds(self) -> (f64, f64) {
+        match self {
+            Self::Fox => (47.0, 36.0),
+            Self::Cat => (54.0, 44.0),
+            Self::Bunny => (44.0, 36.0),
+            Self::Floater => (40.0, 36.0),
+            Self::Climber => (64.0, 52.0),
+            Self::Flyer => (62.0, 48.0),
+            Self::Heavy => (40.0, 34.0),
+            Self::Agile => (52.0, 42.0),
+        }
+    }
+
+    fn hold_ms(self) -> f64 {
+        match self {
+            Self::Cat => 1050.0,
+            Self::Floater => 1200.0,
+            Self::Climber => 980.0,
+            Self::Flyer => 920.0,
+            Self::Heavy => 640.0,
+            _ => 780.0,
+        }
+    }
+
+    fn climb_every(self) -> u32 {
+        match self {
+            Self::Bunny | Self::Heavy => 3,
+            _ => 2,
+        }
+    }
+
+    fn climb_height(self, cycle: u32) -> f64 {
+        let base = match self {
+            Self::Climber | Self::Flyer => 144.0,
+            Self::Cat | Self::Floater => 122.0,
+            Self::Heavy => 88.0,
+            _ => 112.0,
+        };
+        base + 24.0 * f64::from(cycle % 3)
+    }
+
+    fn rest_ms(self, cycle: u32) -> f64 {
+        let base = match self {
+            Self::Cat | Self::Floater => 2600.0,
+            Self::Climber | Self::Flyer => 1900.0,
+            _ => 2200.0,
+        };
+        base + f64::from(cycle % 3) * 600.0
+    }
+}
 
 pub struct PlayState {
     pub enabled: AtomicBool,
@@ -16,6 +133,7 @@ pub struct PlayState {
     restart: AtomicBool,
     water_requested: AtomicBool,
     water_return: AtomicBool,
+    style: AtomicU8,
     snapshot: Mutex<PlaySnapshot>,
 }
 impl Default for PlayState {
@@ -27,6 +145,7 @@ impl Default for PlayState {
             restart: AtomicBool::new(false),
             water_requested: AtomicBool::new(false),
             water_return: AtomicBool::new(false),
+            style: AtomicU8::new(RoamStyle::Fox as u8),
             snapshot: Mutex::new(PlaySnapshot::default()),
         }
     }
@@ -93,6 +212,17 @@ pub fn set_play_context(
     main_only(&window)?;
     state.quiet.store(quiet, Ordering::Relaxed);
     state.reduced.store(reduced, Ordering::Relaxed);
+    Ok(())
+}
+#[tauri::command]
+pub fn set_play_companion(
+    window: WebviewWindow,
+    state: tauri::State<'_, PlayState>,
+    companion: String,
+) -> Result<(), String> {
+    main_only(&window)?;
+    let style = RoamStyle::from_companion(&companion);
+    state.style.store(style as u8, Ordering::Relaxed);
     Ok(())
 }
 pub fn set_enabled(window: &WebviewWindow, enabled: bool) {
@@ -315,9 +445,11 @@ fn layout(window: &WebviewWindow) -> tauri::Result<Option<Layout>> {
         m.scale_factor(),
     )))
 }
+
+/// Zero-jerk quintic smootherstep for silky departures and gentle landings.
 fn ease(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    t * t * t * (t * (6.0 * t - 15.0) + 10.0)
 }
 
 /// Shift weight onto each grip before the next pull. The derivative drives the
@@ -325,15 +457,15 @@ fn ease(t: f64) -> f64 {
 fn travel_curve(t: f64, distance: f64, climbing: bool) -> (f64, f64) {
     let t = t.clamp(0.0, 1.0);
     let position = ease(t);
-    let speed = 6.0 * t * (1.0 - t);
+    let speed = 30.0 * t * t * (1.0 - t) * (1.0 - t);
     if !climbing || t == 0.0 || t == 1.0 {
         return (position, speed);
     }
     let frequency = (distance / 16.0).round().max(1.0) * std::f64::consts::TAU;
     let angle = position * frequency;
     (
-        position - 0.42 * angle.sin() / frequency,
-        speed * (1.0 - 0.42 * angle.cos()),
+        position - 0.36 * angle.sin() / frequency,
+        speed * (1.0 - 0.36 * angle.cos()),
     )
 }
 
@@ -468,6 +600,7 @@ pub struct Roamer {
     duration: f64,
     cycle: u32,
     facing: i8,
+    style: RoamStyle,
     last_action: Option<(u8, &'static str, i8, bool, bool)>,
     geometry_tick: u32,
     last_emit: f64,
@@ -486,6 +619,7 @@ impl Default for Roamer {
             duration: 700.0,
             cycle: 0,
             facing: -1,
+            style: RoamStyle::Fox,
             last_action: None,
             geometry_tick: 0,
             last_emit: 0.0,
@@ -507,21 +641,31 @@ impl Roamer {
         self.start = self.position.unwrap_or(bounds.dock());
         self.target = match phase {
             APPROACH_WALL => {
-                // The transparent window is 220 points wide. Bring the sprite's
-                // outer paw (roughly 22 points from centre) to the work-area edge.
+                // Floaters drift gently near the inner edge rather than pressing flat on the wall.
                 let left = self.start.x < (bounds.left() + bounds.right()) / 2.0;
-                Point {
-                    x: if left {
-                        bounds.left() - 88.0 * bounds.scale
-                    } else {
-                        bounds.right() + 88.0 * bounds.scale
-                    },
-                    y: self.start.y,
+                if self.style == RoamStyle::Floater {
+                    Point {
+                        x: if left {
+                            (bounds.left() + 32.0 * bounds.scale).min(bounds.right())
+                        } else {
+                            (bounds.right() - 32.0 * bounds.scale).max(bounds.left())
+                        },
+                        y: self.start.y,
+                    }
+                } else {
+                    Point {
+                        x: if left {
+                            bounds.left() - 88.0 * bounds.scale
+                        } else {
+                            bounds.right() + 88.0 * bounds.scale
+                        },
+                        y: self.start.y,
+                    }
                 }
             }
             CLIMB_UP => Point {
                 x: self.start.x,
-                y: (self.start.y - (112.0 + 24.0 * f64::from(self.cycle % 3)) * bounds.scale)
+                y: (self.start.y - self.style.climb_height(self.cycle) * bounds.scale)
                     .max(bounds.work.y),
             },
             CLIMB_DOWN => Point {
@@ -535,25 +679,27 @@ impl Roamer {
             6 => bounds.peek(),
             _ => self.start,
         };
+        let (climb_up_speed, climb_down_speed) = self.style.climb_speeds();
         self.duration = match phase {
             1 | 3 | 10 | APPROACH_WALL | CLIMB_UP | CLIMB_DOWN | LEAVE_WALL => {
                 let speed = match phase {
-                    CLIMB_UP => 47.0,
-                    CLIMB_DOWN => 36.0,
-                    3 | LEAVE_WALL => 65.0,
-                    APPROACH_WALL => 84.0,
-                    _ => 120.0,
+                    CLIMB_UP => climb_up_speed,
+                    CLIMB_DOWN => climb_down_speed,
+                    3 | LEAVE_WALL => self.style.walk_speed(),
+                    APPROACH_WALL => (self.style.walk_speed() + self.style.run_speed()) * 0.45,
+                    _ => self.style.run_speed(),
                 };
                 (self.start.distance(self.target) / (speed * bounds.scale) * 1000.0).max(700.0)
             }
-            HOLD_WALL => 780.0,
-            2 => 1500.0,
+            HOLD_WALL => self.style.hold_ms(),
+            // Keep phase 2 slightly longer than ABILITY_MS (1600ms) so signature abilities finish cleanly!
+            2 => 1750.0,
             4 => 650.0,
             5 => 700.0,
             6 => 1600.0,
             7 | 8 => 500.0,
             9 => 850.0,
-            11 => 2200.0 + f64::from(self.cycle % 3) * 600.0,
+            11 => self.style.rest_ms(self.cycle),
             _ => 700.0,
         };
         if phase == 6 {
@@ -608,7 +754,7 @@ impl Roamer {
         }
         if self.last_action != Some(key)
             || (matches!(action, "run" | "walk" | "climbUp" | "climbDown")
-                && self.elapsed - self.last_emit >= 100.0)
+                && self.elapsed - self.last_emit >= 85.0)
         {
             self.last_emit = self.elapsed;
             self.last_action = Some(key);
@@ -682,7 +828,7 @@ impl Roamer {
             }
             let next = match self.phase {
                 0 | 11
-                    if self.cycle.is_multiple_of(2)
+                    if self.cycle.is_multiple_of(self.style.climb_every())
                         && bounds.right() > bounds.left() + 80.0 * bounds.scale
                         && bounds.floor() > bounds.work.y + 40.0 * bounds.scale =>
                 {
@@ -703,7 +849,7 @@ impl Roamer {
         let (position, _) = travel_curve(
             self.elapsed / travel_time,
             self.start.distance(self.target) / bounds.scale,
-            matches!(self.phase, CLIMB_UP | CLIMB_DOWN),
+            matches!(self.phase, CLIMB_UP | CLIMB_DOWN) && self.style != RoamStyle::Floater,
         );
         self.position = Some(self.start.mix(self.target, position));
     }
@@ -719,6 +865,7 @@ impl Roamer {
         self.last_tick = now;
         let state = window.state::<PlayState>();
         let enabled = state.enabled.load(Ordering::Relaxed);
+        self.style = RoamStyle::from_raw(state.style.load(Ordering::Relaxed));
         let shell = window.state::<crate::shell::ShellState>();
         if !visible || dragging || shell.dragging.load(Ordering::Relaxed) {
             self.water = None;
@@ -798,10 +945,20 @@ impl Roamer {
         let behind_dock = (4..=9).contains(&self.phase);
         if hovered && (!behind_dock || window.is_focused().unwrap_or(false)) {
             if behind_dock {
-                let p = bounds.fit(self.position.unwrap_or(bounds.dock()));
-                window.set_position(p.physical())?;
-                self.position = Some(p);
-                self.enter(0, bounds);
+                // Smoothly emerge from behind the Dock instead of snapping in a single frame.
+                let current = self.position.unwrap_or(bounds.dock());
+                let target = bounds.fit(current);
+                let step = 1.0 - (-dt / 70.0).exp();
+                let next = if current.distance(target) < 1.5 * bounds.scale {
+                    self.enter(0, bounds);
+                    target
+                } else {
+                    current.mix(target, step)
+                };
+                window.set_position(next.physical())?;
+                self.position = Some(next);
+                self.publish(window, "peek", true, enabled);
+                return Ok(());
             }
             let waiting = if matches!(self.phase, CLIMB_UP | HOLD_WALL | CLIMB_DOWN) {
                 "cling"
@@ -1028,6 +1185,46 @@ mod tests {
             }
             assert_eq!(seen.len(), 17);
             assert!(pet.cycle >= 3);
+        }
+    }
+    #[test]
+    fn every_companion_style_completes_bounded_excursions_and_full_ability_beats() {
+        let companions = [
+            "ember",
+            "moon",
+            "moss",
+            "blue-jelly",
+            "spider-man",
+            "iron-man",
+            "thor",
+            "hulk",
+            "captain-america",
+            "black-widow",
+            "hawkeye",
+        ];
+        let b = bounds(1.5, Edge::Bottom);
+        for id in companions {
+            let style = RoamStyle::from_companion(id);
+            let mut pet = Roamer {
+                position: Some(b.dock()),
+                style,
+                ..Roamer::default()
+            };
+            pet.enter(2, b);
+            assert!(
+                pet.duration >= 1600.0,
+                "{id} pounce phase must fit full signature ability"
+            );
+            pet.enter(0, b);
+            for _ in 0..2500 {
+                pet.advance(b, 33.0);
+                let p = pet.position.unwrap();
+                assert!(p.x.is_finite() && p.y.is_finite());
+                if style == RoamStyle::Floater && !(4..=9).contains(&pet.phase) {
+                    assert_eq!(b.fit(p), p);
+                }
+            }
+            assert!(pet.cycle >= 1);
         }
     }
     #[test]

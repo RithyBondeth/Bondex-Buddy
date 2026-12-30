@@ -1,6 +1,6 @@
 use crate::shell::ShellState;
 use std::sync::atomic::Ordering;
-use tauri::{Manager, PhysicalPosition, WebviewWindow};
+use tauri::{Emitter, Manager, PhysicalPosition, WebviewWindow};
 
 #[cfg(target_os = "macos")]
 pub(crate) fn mouse_down() -> bool {
@@ -88,8 +88,10 @@ pub fn begin_drag(
     crate::roaming::set_enabled(&window, false);
     state.manual_placement.store(true, Ordering::Relaxed);
     state.dragging.store(true, Ordering::Relaxed);
+    let _ = window.emit("habitat-dragging", true);
     if let Err(error) = window.start_dragging() {
         state.dragging.store(false, Ordering::Relaxed);
+        let _ = window.emit("habitat-dragging", false);
         return Err(error.to_string());
     }
     Ok(())
@@ -127,6 +129,7 @@ pub fn finish_drag(window: &WebviewWindow) -> bool {
         return true;
     }
     state.dragging.store(false, Ordering::Relaxed);
+    let _ = window.emit("habitat-dragging", false);
     if let Ok(p) = window.outer_position()
         && let Err(error) = place(window, p, true)
     {

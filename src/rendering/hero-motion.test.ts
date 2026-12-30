@@ -10,8 +10,11 @@ import {
   ABILITY_MS,
   abilityTime,
   abilityPose,
+  trickPose,
+  trickNames,
+  abilityNames,
 } from '../../website/shared/abilities';
-import { armAngles } from '../../website/shared/hero-rig';
+import { armAngles, trickArmAngles } from '../../website/shared/hero-rig';
 import { companionNames, isCompanion } from '../engine/companions';
 
 const ids = Object.keys(heroNames).filter(isHero);
@@ -51,25 +54,43 @@ it('animates feet in both directions and keeps reduced-motion poses still', () =
   }
 });
 
-it('plays every companion ability once and returns every joint to rest', () => {
+it('plays every companion ability and stationary trick once and returns every joint to rest', () => {
   const neutral = { x: 0, lift: 0, tilt: 0, stretch: 1 };
   const performances = new Set<string>();
-  for (const id of Object.keys(companionNames).filter(isCompanion)) {
+  const tricks = new Set<string>();
+  const all = Object.keys(companionNames).filter(isCompanion);
+  for (const id of all) {
+    expect(abilityNames[id].length).toBeGreaterThan(0);
+    expect(trickNames[id].length).toBeGreaterThan(0);
     expect(abilityPose(id, 0)).toEqual(neutral);
     expect(abilityPose(id, 1)).toEqual(neutral);
+    expect(trickPose(id, 0)).toEqual(neutral);
+    expect(trickPose(id, 1)).toEqual(neutral);
     const samples = Array.from({ length: 41 }, (_, frame) =>
       abilityPose(id, frame / 40),
+    );
+    const trickSamples = Array.from({ length: 41 }, (_, frame) =>
+      trickPose(id, frame / 40),
     );
     expect(samples.every((p) => Object.values(p).every(Number.isFinite))).toBe(
       true,
     );
+    expect(
+      trickSamples.every((p) => Object.values(p).every(Number.isFinite)),
+    ).toBe(true);
     performances.add(JSON.stringify(samples));
+    tricks.add(JSON.stringify(trickSamples));
     if (isHero(id)) {
       for (const angle of Object.values(armAngles(id, 1)))
         expect(Math.abs(angle)).toBeLessThan(0.001);
+      for (const angle of Object.values(trickArmAngles(id, 0)))
+        expect(Math.abs(angle)).toBeLessThan(0.001);
+      for (const angle of Object.values(trickArmAngles(id, 1)))
+        expect(Math.abs(angle)).toBeLessThan(0.001);
     }
   }
-  expect(performances.size).toBe(Object.keys(companionNames).length);
+  expect(performances.size).toBe(all.length);
+  expect(tricks.size).toBe(all.length);
 });
 
 it('gives replays priority and leaves focus and reduced motion quiet', () => {

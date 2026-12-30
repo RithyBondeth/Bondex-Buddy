@@ -117,6 +117,19 @@ export function usePetCanvas({
                 state.look,
               )
             : undefined,
+          hero
+            ? undefined
+            : {
+                elapsed,
+                reduced: Boolean(calm),
+                earTwitch:
+                  !calm && mood !== 'sleeping' && elapsed % 7200 < 220 ? 2 : 0,
+                tailWave:
+                  !calm && mood !== 'sleeping'
+                    ? Math.sin(elapsed / 560) * 3
+                    : 0,
+                glow: performing ? 0.8 : state.curious ? 0.35 : 0.1,
+              },
         );
       output.clearRect(0, 0, paper.width, paper.height);
       output.save();
@@ -144,12 +157,29 @@ export function usePetCanvas({
         acting || (!calm && state.facing < 0)
           ? output.getTransform().inverse()
           : undefined;
-      if (rig && t !== null) rig(output, t, 0, 0, PET_RESOLUTION);
+      if (rig && t !== null)
+        rig(output, t, 0, 0, PET_RESOLUTION, 1, {
+          elapsed,
+          reduced: Boolean(calm),
+        });
       else if (rig && walking)
         rig(output, 0, 0, 0, PET_RESOLUTION, 1, {
           stride: swing * 4,
           wall: 0,
           running: false,
+          elapsed,
+          reduced: Boolean(calm),
+        });
+      else if (rig)
+        rig(output, 0, 0, 0, PET_RESOLUTION, 1, {
+          stride: 0,
+          wall: 0,
+          running: false,
+          elapsed,
+          lookX: state.curious ? state.look / 2 : 0,
+          sleeping: mood === 'sleeping',
+          working: mood === 'working',
+          reduced: Boolean(calm),
         });
       else output.drawImage(sprite, 0, 0);
       output.restore();

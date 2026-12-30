@@ -19,10 +19,13 @@ import {
   observePlay,
   observePouch,
   setPlayContext,
+  setPlayCompanion,
   setPlayfulRoaming,
   startWaterWalk,
   returnWaterWalk,
   observeHover,
+  observeCursor,
+  observeDragging,
   observeAgentHover,
   observeFocus,
   observeVisibility,
@@ -270,6 +273,16 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       await changePocket(false);
       if (!companionOpen) replayAbility();
     },
+    async replayTrick() {
+      if (pocketBusy) return;
+      await changePocket(false);
+      if (!companionOpen) replayTrick();
+    },
+    async headPat() {
+      if (pocketBusy) return;
+      await changePocket(false);
+      if (!companionOpen) triggerHeadPat();
+    },
     water(action) {
       if (pocketBusy) return;
       if (!previewingWater) waterSchedule.respond(action, Date.now());
@@ -296,6 +309,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       if (!isCompanion(id)) return;
       progress = { ...progress, companion: id };
       updateCompanion();
+      enqueue(() => setPlayCompanion(id));
       renderer.replayAbility();
       render();
       void persist();
@@ -351,10 +365,10 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       'aria-label',
       `${id === 'ember' ? 'Ember fox' : name} · pocket`,
     );
-    pet.title = `Click ${name} to open the pocket. Right-click for clipboard.`;
+    pet.title = `Click ${name} to open the pocket. Hover and stroke to pet, Shift+Click for signature action, or right-click for clipboard.`;
     pet.setAttribute(
       'aria-description',
-      `Drag ${name} or use the arrow keys to move. Press P to play the signature ability. Right-click or press U for clipboard.`,
+      `Drag ${name} or use the arrow keys to move. Stroke to pet, Shift+Click or press P for signature ability, T for trick, H for head-pat, or right-click / U for clipboard.`,
     );
     habitat.dataset.companion = id;
     habitat.dataset.pocketTheme = id;
@@ -426,9 +440,21 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       );
   });
 
-  const renderer = await createHabitatRenderer(canvas);
+  const renderer = await createHabitatRenderer(canvas, {
+    onBliss() {
+      audio.chime();
+    },
+  });
   function replayAbility() {
     renderer.replayAbility();
+    redrawAppearance();
+  }
+  function replayTrick() {
+    renderer.replayTrick();
+    redrawAppearance();
+  }
+  function triggerHeadPat() {
+    renderer.triggerHeadPat();
     redrawAppearance();
   }
   let press: { x: number; y: number } | undefined;
@@ -456,12 +482,21 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       void beginDrag().catch(console.error);
       return;
     }
-    const bounds = pet.getBoundingClientRect();
-    renderer.setAttention(
-      ((event.clientX - bounds.left) / bounds.width - 0.5) * 2,
-    );
+    if (!isDesktop()) {
+      const bounds = pet.getBoundingClientRect();
+      const nx = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+      const ny = ((event.clientY - bounds.top) / bounds.height - 0.72) * 2;
+      renderer.setPointer({ x: nx, y: ny, inside: true, near: true });
+    }
   });
-  pet.addEventListener('pointerleave', () => renderer.setAttention(null));
+  pet.addEventListener('pointerleave', () => {
+    if (!isDesktop()) renderer.setPointer(null);
+  });
+  pet.addEventListener('auxclick', (event) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    replayTrick();
+  });
   let play = restingPlay();
   let playStartedAt = performance.now();
   let playReceivedAt = performance.now();
@@ -613,7 +648,10 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     }
     const earned = snapshot.completedFocusSessions - completed;
     if (earned && snapshot.lastFocusCompletedAt !== null) {
-      if (!initial) audio.chime(true);
+      if (!initial) {
+        audio.chime(true);
+        renderer.replayAbility();
+      }
       progress = {
         ...awardCompletions(progress, earned),
         tasks: creditTask(progress.tasks, focusTask, earned),
@@ -720,11 +758,14 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       hide: 'Hide and seek',
       peek: 'Peekaboo',
     };
+    const liveStatus = renderer.getStatusLabel();
     moodText.textContent = nextReminder
       ? `Reminder · ${nextReminder.title}`
-      : play.roaming
-        ? playLabels[play.action]
-        : `${snapshot.mood === 'TeaBreak' ? 'Tea break' : snapshot.mood}${timer?.status === 'paused' ? ' · paused' : ''}${keepAwakeActive ? ' · Awake' : ''}`;
+      : liveStatus
+        ? liveStatus
+        : play.roaming
+          ? playLabels[play.action]
+          : `${snapshot.mood === 'TeaBreak' ? 'Tea break' : snapshot.mood}${timer?.status === 'paused' ? ' · paused' : ''}${keepAwakeActive ? ' · Awake' : ''}`;
     moodLabel.title = snapshot.activityAvailable
       ? 'System idle time is available; no input content is collected.'
       : 'System activity unavailable. Manual focus sessions still work.';
@@ -778,15 +819,24 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   }
   const appearance = () => {
     const hour = new Date().getHours();
+    const now = performance.now();
+    const maxDuration =
+      play.durationMs && Number.isFinite(play.durationMs)
+        ? play.durationMs + 200
+        : 12_000;
+    const rawElapsed = Math.max(0, now - playStartedAt);
+    const clampedElapsed = play.roaming
+      ? Math.min(rawElapsed, maxDuration)
+      : rawElapsed;
+    const extrapolationMs = Math.max(0, Math.min(180, now - playReceivedAt));
     return {
       play: {
         ...play,
-        elapsedMs: Math.max(0, performance.now() - playStartedAt),
+        elapsedMs: clampedElapsed,
         gaitMs:
           play.gaitMs === undefined
             ? undefined
-            : play.gaitMs +
-              (performance.now() - playReceivedAt) * (play.gaitRate ?? 0),
+            : play.gaitMs + extrapolationMs * (play.gaitRate ?? 0),
       },
       outfit: progress.outfit,
       decor: progress.decor,
@@ -844,9 +894,14 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     updateAttention();
   });
   const unsubscribeHover = await observeHover((inside) => {
-    if (!inside) renderer.setAttention(null);
     hovering = inside;
     updateAttention();
+  });
+  const unsubscribeCursor = await observeCursor((cursor) => {
+    renderer.setPointer(cursor);
+  });
+  const unsubscribeDragging = await observeDragging((activeDrag) => {
+    renderer.setDragging(activeDrag);
   });
   const unsubscribeAgentHover = await observeAgentHover((inside) =>
     agentThought.pair.classList.toggle('is-hovered', inside),
@@ -857,6 +912,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   const unsubscribePouch = await observePouch(
     (hovered) => {
       pouchHovered = hovered;
+      renderer.setCatchReady(hovered);
       render();
     },
     ({ added, error }) => {
@@ -865,6 +921,10 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       pouchStatus = added
         ? `${added} ${added === 1 ? 'file' : 'files'} tucked away`
         : (error ?? '');
+      if (added) {
+        renderer.setCatchReady(false);
+        renderer.triggerHeadPat();
+      }
       if (added && engine.interact(Date.now())) {
         moodStartedAt = performance.now();
         clearTimeout(greetingEnd);
@@ -885,6 +945,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   );
   try {
     await setGhostMode(progress.ghost);
+    await setPlayCompanion(progress.companion);
     await setPlayfulRoaming(progress.roaming);
     pocket.setSaveProblem(saveProblem, store.readOnly);
     await revealHabitat(render(true)!);
@@ -892,6 +953,8 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     unsubscribePlay();
     unsubscribeFocus();
     unsubscribeHover();
+    unsubscribeCursor();
+    unsubscribeDragging();
     unsubscribeAgentHover();
     unsubscribeGhost();
     unsubscribePouch();
@@ -902,6 +965,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     engine.observeActivity(reading, Date.now());
     render();
   });
+  let lastLabelShown: string | null = null;
   const animation = new AnimationClock((time, reduced) => {
     const mask = renderer.draw(
       lastMood ?? 'Idle',
@@ -909,6 +973,12 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       reduced,
       appearance(),
     );
+    const liveLabel = renderer.getStatusLabel();
+    if (liveLabel !== lastLabelShown) {
+      lastLabelShown = liveLabel;
+      if (liveLabel && !nextReminder) moodText.textContent = liveLabel;
+      else render();
+    }
     if (mask !== lastMask) {
       lastMask = mask;
       enqueue(() => updateHitMask(mask));
@@ -926,6 +996,16 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   });
   pet.addEventListener('click', (event) => {
     if (dragged && event.detail > 0) return;
+    // Direct stationary interactions without opening the pocket!
+    if (event.shiftKey) {
+      replayAbility();
+      audio.chime();
+      return;
+    }
+    if (event.altKey) {
+      replayTrick();
+      return;
+    }
     if (engine.interact(Date.now())) {
       moodStartedAt = performance.now();
       clearTimeout(greetingEnd);
@@ -994,6 +1074,24 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     ) {
       event.preventDefault();
       replayAbility();
+    } else if (
+      event.key.toLowerCase() === 't' &&
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault();
+      replayTrick();
+    } else if (
+      event.key.toLowerCase() === 'h' &&
+      !event.repeat &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault();
+      triggerHeadPat();
     }
     if (delta[event.key]) {
       event.preventDefault();
@@ -1011,6 +1109,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
               throw new Error('That companion is unavailable.');
             progress = { ...progress, companion: change.value };
             updateCompanion();
+            enqueue(() => setPlayCompanion(change.value));
             renderer.replayAbility();
             render();
             void persist();
@@ -1177,6 +1276,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       }
       if (hasNew) {
         audio.chime(bridge.alerts[0]?.level === 'success');
+        renderer.triggerAlert();
         if (engine.interact(Date.now())) {
           moodStartedAt = performance.now();
           clearTimeout(greetingEnd);
@@ -1225,6 +1325,8 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     pocket.dispose();
     unsubscribeFocus();
     unsubscribeHover();
+    unsubscribeCursor();
+    unsubscribeDragging();
     unsubscribeAgentHover();
     unsubscribeGhost();
     unsubscribePouch();

@@ -14,27 +14,27 @@ import type { Mood } from '../engine/spirit';
 import { isCompanion, type CompanionId } from '../engine/companions';
 import { companionArt } from './companion-art';
 import {
-  drawHero,
   HERO_BASELINE,
   HERO_GRID,
-  heroPose,
   isHero,
-  type HeroAction,
-  type HeroPose,
 } from '../../website/shared/hero-motion';
 import type { Decor, Outfit } from '../engine/progress';
 import {
-  ABILITY_MS,
-  abilityTime,
   abilityPose,
+  trickPose,
   placeBody,
   type AbilityPose,
 } from '../../website/shared/abilities';
 import { createHeroRig } from '../../website/shared/hero-rig';
-import { drawAbility } from '../../website/shared/ability-effects';
+import {
+  drawAbility,
+  drawAmbientEffects,
+  drawTrick,
+} from '../../website/shared/ability-effects';
 import {
   createPetRenderer,
   PET_RESOLUTION,
+  type SpiritRenderExtras,
 } from '../../website/src/lib/pet-renderer';
 import {
   petPose,
@@ -48,35 +48,20 @@ import {
   spriteForPlay,
   loadPlayFrames,
   type PetPlay,
-  type PlayAction,
 } from './playful';
-
-const heroMoods: Record<Mood, HeroAction> = {
-  Idle: 'idle',
-  Working: 'working',
-  Sleeping: 'rest',
-  TeaBreak: 'break',
-  Happy: 'greet',
-};
-const heroRoaming: Record<PlayAction, HeroAction> = {
-  rest: 'idle',
-  climbUp: 'walk',
-  climbDown: 'walk',
-  cling: 'crouch',
-  walk: 'walk',
-  run: 'run',
-  pounce: 'greet',
-  hide: 'crouch',
-  peek: 'idle',
-};
+import {
+  PetActionController,
+  type PetActionFrame,
+  type PointerAttention,
+} from './pet-actions';
 
 type SpriteSpirit = Exclude<DeskSpiritId, 'ember'>;
 type SpiritFrame = {
   id: SpriteSpirit;
   paint: NonNullable<ReturnType<typeof createPetRenderer>>;
   pose: PetPose;
+  extras: SpiritRenderExtras;
 };
-type HeroFrame = { id: CompanionId; image: HTMLImageElement; pose: HeroPose };
 const spiritAnchors = {
   moon: { feet: 34, hat: -29, scarf: -12 },
   moss: { feet: 35, hat: -25, scarf: -12 },
@@ -111,11 +96,23 @@ function opaqueBounds(
   return [left, top, right - left + 1, bottom - top + 1];
 }
 
+export interface HabitatRendererOptions {
+  onBliss?: () => void;
+}
+
 export async function createHabitatRenderer(
   canvas: HTMLCanvasElement,
+  options: HabitatRendererOptions = {},
 ): Promise<{
   replayAbility: () => void;
+  replayTrick: () => void;
+  triggerHeadPat: () => void;
+  triggerAlert: () => void;
+  setDragging: (dragging: boolean, tilt?: number) => void;
+  setCatchReady: (ready: boolean) => void;
+  setPointer: (attention: PointerAttention | null) => void;
   setAttention: (horizontal: number | null) => void;
+  getStatusLabel: () => string | null;
   draw: (
     mood: Mood,
     elapsedMs?: number,
@@ -131,18 +128,29 @@ export async function createHabitatRenderer(
 }> {
   const output = canvas.getContext('2d');
   if (!output) throw new Error('Canvas is unavailable.');
+
+  // Reusable offscreen layers: zero per-frame DOM canvas allocations during 60fps animations.
+  const bodyCanvas = document.createElement('canvas');
+  bodyCanvas.width = canvas.width;
+  bodyCanvas.height = canvas.height;
+  const bodyContext = bodyCanvas.getContext('2d', { willReadFrequently: true });
+  if (!bodyContext) throw new Error('Canvas is unavailable.');
+  bodyContext.imageSmoothingEnabled = false;
+
   const petLayer = document.createElement('canvas');
   petLayer.width = canvas.width;
   petLayer.height = canvas.height;
   const petContext = petLayer.getContext('2d');
   if (!petContext) throw new Error('Canvas is unavailable.');
   petContext.imageSmoothingEnabled = false;
+
   const petScale = 0.6;
   const baseline = 94;
   const petWidth = Math.round(petLayer.width * petScale);
   const petHeight = Math.round(petLayer.height * petScale);
   const petLeft = Math.round((petLayer.width - petWidth) / 2);
   const petTop = baseline - Math.round(baseline * petScale);
+
   const sources: Record<Mood, string> = {
     Idle: idleUrl,
     Working: workingUrl,
@@ -172,12 +180,13 @@ export async function createHabitatRenderer(
     }),
   );
 
-  const heroImages = new Map<CompanionId, HTMLImageElement>();
   const heroRigs = new Map<CompanionId, ReturnType<typeof createHeroRig>>();
   const spiritPets = new Map<SpriteSpirit, SpiritFrame['paint']>();
   const spiritSprite = document.createElement('canvas');
   spiritSprite.width = spiritSprite.height = PET_RESOLUTION;
   const spiritPen = spiritSprite.getContext('2d')!;
+  spiritPen.imageSmoothingEnabled = false;
+
   const [playFrames] = await Promise.all([
     loadPlayFrames(),
     Promise.all(
@@ -187,7 +196,6 @@ export async function createHabitatRenderer(
         image.src = url;
         await image.decode();
         if (isHero(id)) {
-          heroImages.set(id, image);
           heroRigs.set(id, createHeroRig(id, image));
         } else {
           const paint = createPetRenderer(image, id, 'idle');
@@ -197,10 +205,16 @@ export async function createHabitatRenderer(
       }),
     ),
   ]);
+
   const rigs = new Map<string, HTMLCanvasElement>();
-  const rigFor = (source: HTMLCanvasElement, mood: Mood, life: LifeFrame) => {
+  const rigFor = (
+    source: HTMLCanvasElement,
+    mood: Mood,
+    life: LifeFrame,
+    happyEyes: boolean,
+  ) => {
     if (mood === 'Sleeping' || mood === 'TeaBreak') return source;
-    const key = `${mood}:${life.blink}:${life.ear}:${life.tail}:${life.look}`;
+    const key = `${mood}:${life.blink}:${life.ear}:${life.tail}:${life.look}:${happyEyes ? 1 : 0}`;
     const cached = rigs.get(key);
     if (cached) return cached;
     const rig = document.createElement('canvas');
@@ -250,158 +264,227 @@ export async function createHabitatRenderer(
       const eyeY = Math.round(source.height * 0.35);
       for (const fraction of [0.28, 0.65]) {
         const eyeX = 2 + Math.round(source.width * fraction) + life.look;
-        // The reference has sleepy lids. Open, highlighted eyes make idle attentive.
         ctx.fillStyle = '#d77641';
         ctx.fillRect(eyeX - 1, eyeY, 5, 3);
-        ctx.fillStyle = '#372018';
-        ctx.fillRect(eyeX, eyeY + (life.blink ? 1 : 0), 3, life.blink ? 1 : 3);
-        if (!life.blink) {
-          ctx.fillStyle = '#ffe4be';
-          ctx.fillRect(eyeX, eyeY, 1, 1);
+        if (happyEyes) {
+          // Warm happy curved eyes (^ ^) when petted or delighted!
+          ctx.fillStyle = '#372018';
+          ctx.fillRect(eyeX, eyeY + 1, 1, 1);
+          ctx.fillRect(eyeX + 1, eyeY, 1, 1);
+          ctx.fillRect(eyeX + 2, eyeY + 1, 1, 1);
+        } else {
+          ctx.fillStyle = '#372018';
+          ctx.fillRect(
+            eyeX,
+            eyeY + (life.blink ? 1 : 0),
+            3,
+            life.blink ? 1 : 3,
+          );
+          if (!life.blink) {
+            ctx.fillStyle = '#ffe4be';
+            ctx.fillRect(eyeX, eyeY, 1, 1);
+          }
         }
       }
     } else if (life.blink && mood === 'Working') {
-      // A slight contented squint while concentrating, without changing the pose.
       const eyeY = Math.round(source.height * 0.35);
       ctx.fillStyle = '#d77641';
       for (const fraction of [0.28, 0.65])
         ctx.fillRect(2 + Math.round(source.width * fraction), eyeY, 3, 1);
     }
-    if (rigs.size >= 120) rigs.delete(rigs.keys().next().value!);
+    if (rigs.size >= 140) rigs.delete(rigs.keys().next().value!);
     rigs.set(key, rig);
     return rig;
   };
 
   const runners = new Map<string, HTMLCanvasElement>();
-  const frames = new Map<
-    string,
-    { canvas: HTMLCanvasElement; mask: number[]; signature: number }
-  >();
-  let lastCanvas: HTMLCanvasElement | undefined;
-  let lastHadParticles = false;
-  let lastNight = false;
-  let replayAt = -Infinity;
-  let attention: number | null = null;
-  let gaze = 0;
-  let lastElapsed = 0;
-  const frameFor = (
+  const maskCache = new Map<string, { mask: number[]; signature: number }>();
+  const controller = new PetActionController(options.onBliss);
+  let lastStatusLabel: string | null = null;
+  let lastPaintKey = '';
+  let lastMask: number[] = [];
+
+  const drawDecor = (
+    context: CanvasRenderingContext2D,
+    decor: Decor,
+    free: boolean,
+  ) => {
+    if (free) return;
+    if (decor === 'plant') {
+      context.fillStyle = '#77513c';
+      context.fillRect(23, 86, 12, 8);
+      context.fillStyle = '#b98963';
+      context.fillRect(24, 87, 10, 2);
+      context.fillStyle = '#638260';
+      context.fillRect(28, 77, 2, 10);
+      context.fillRect(23, 79, 6, 3);
+      context.fillRect(30, 76, 5, 3);
+    } else if (decor === 'lantern') {
+      context.fillStyle = '#77513c';
+      context.fillRect(24, 80, 11, 14);
+      context.fillRect(27, 77, 5, 3);
+      context.fillStyle = '#edc574';
+      context.fillRect(26, 82, 7, 9);
+    }
+  };
+
+  const drawMoodProp = (
+    context: CanvasRenderingContext2D,
     mood: Mood,
+    centerX: number,
+    baseY: number,
+    isEmber: boolean,
+  ) => {
+    if (isEmber) return;
+    if (mood === 'Working') {
+      const deskY = baseY - 8;
+      context.fillStyle = '#594435';
+      context.fillRect(centerX - 5, deskY, 10, 4);
+      context.fillStyle = '#e8d1b2';
+      context.fillRect(centerX - 4, deskY, 8, 2);
+      context.fillStyle = '#aa866b';
+      context.fillRect(centerX, deskY, 1, 2);
+    } else if (mood === 'TeaBreak') {
+      // Cozy pixel teacup beside spirits & heroes during TeaBreak.
+      const cupX = centerX + 12;
+      const cupY = baseY - 6;
+      context.fillStyle = '#e8dfd1';
+      context.fillRect(cupX, cupY, 5, 5);
+      context.fillRect(cupX + 5, cupY + 1, 2, 2);
+      context.fillStyle = '#a8744c';
+      context.fillRect(cupX + 1, cupY + 1, 3, 1);
+      context.fillStyle = '#b9afa0';
+      context.fillRect(cupX, cupY + 5, 6, 1);
+    }
+  };
+
+  const paintBody = (
+    id: CompanionId,
+    mood: Mood,
+    elapsed: number,
+    reduced: boolean,
     motion: MotionFrame,
     decor: Decor,
     outfit: Outfit,
     life: LifeFrame,
     play: ReturnType<typeof playPose>,
-    hero?: HeroFrame,
-    spirit?: SpiritFrame,
+    action: PetActionFrame,
     acting?: AbilityPose,
-    cell?: number,
+    spirit?: SpiritFrame,
   ) => {
-    const { pose, x: sway, lift, breath } = motion;
-    const baseKey = hero
-      ? `${hero.id}:${mood}:${decor}:${outfit}:${JSON.stringify(hero.pose)}:${play.facing}:${play.free}`
-      : spirit
-        ? `${spirit.id}:${mood}:${JSON.stringify(spirit.pose)}:${decor}:${outfit}:${play.facing}:${play.free}`
-        : `${mood}:${pose}:${sway}:${lift}:${breath}:${decor}:${outfit}:${life.blink}:${life.ear}:${life.tail}:${life.look}:${play.sheet}:${play.frame}:${play.facing}:${play.free}`;
-    const gaitKey = play.free
-      ? ':' +
-        play.wall +
-        ':' +
-        play.grip +
-        ':' +
-        play.stride +
-        ':' +
-        play.sheet +
-        ':' +
-        play.frame
-      : '';
-    const key =
-      baseKey + gaitKey + (cell !== undefined ? ':ability:' + cell : '');
-    const cached = frames.get(key);
-    if (cached) return cached;
-    const frame = document.createElement('canvas');
-    frame.width = canvas.width;
-    frame.height = canvas.height;
-    const context = frame.getContext('2d', { willReadFrequently: true });
-    if (!context) throw new Error('Canvas is unavailable.');
+    const context = bodyContext;
+    context.clearRect(0, 0, bodyCanvas.width, bodyCanvas.height);
     context.imageSmoothingEnabled = false;
-    const shadowWidth = hero ? 15 : 19;
+
+    const isHeroPet = isHero(id);
+    const totalLift =
+      (acting?.lift ?? 0) +
+      action.lift +
+      (spirit ? (spirit.pose.lift * 36) / PET_RESOLUTION : motion.lift);
+
+    // Dynamic ground shadow narrows smoothly as the pet lifts off the floor.
+    const shadowWidth = isHeroPet ? 15 : 19;
     const shadow = Math.max(
       4,
-      Math.round(
-        shadowWidth - Math.min(acting?.lift ?? hero?.pose.lift ?? 0, 10) * 0.6,
-      ),
+      Math.round(shadowWidth - Math.min(totalLift, 14) * 0.55),
     );
     context.fillStyle =
-      spirit?.id === 'blue-jelly' ? '#18344d' : hero ? '#42313b' : '#4d3025';
-    if (play.grip < 0.5)
+      id === 'blue-jelly' ? '#18344d' : isHeroPet ? '#42313b' : '#4d3025';
+    if (play.grip < 0.5 && !action.dragging) {
       context.fillRect(
-        Math.round((canvas.width - shadow) / 2),
+        Math.round((canvas.width - shadow) / 2 + action.lean),
         baseline - 1,
         shadow,
         1,
       );
+    }
+
     context.save();
-    if (play.wall && !acting) {
+    // Clip cleanly to row 96 so hit-masks never leak below the baseline margin.
+    context.beginPath();
+    context.rect(0, 0, canvas.width, 97);
+    context.clip();
+
+    // Wall climb tilt (Blue Jelly floats gracefully upright instead of tipping flat on walls!).
+    if (play.wall && !acting && id !== 'blue-jelly') {
       const pivotY = baseline - 14;
       context.translate(canvas.width / 2, pivotY);
-      const angle = hero
-        ? 12 + play.stride
+      const angle = isHeroPet
+        ? id === 'iron-man'
+          ? 6 * play.facing
+          : 12 + play.smoothStride * 0.8
         : play.wall === -1
-          ? -37 + play.stride
-          : -58 + play.stride;
+          ? -37 + play.smoothStride
+          : -58 + play.smoothStride;
       context.rotate((angle * play.grip * play.facing * Math.PI) / 180);
       context.translate(-canvas.width / 2, -pivotY);
     }
-    if (acting)
+
+    // Apply smooth stationary interaction transform (lean, lift, drag tilt, squish).
+    if (
+      !reduced &&
+      !acting &&
+      (Math.abs(action.lean) > 0.05 ||
+        action.lift > 0.05 ||
+        Math.abs(action.dragTilt) > 0.1 ||
+        Math.abs(action.squish - 1) > 0.003)
+    ) {
+      context.translate(canvas.width / 2 + action.lean, baseline - action.lift);
+      if (Math.abs(action.dragTilt) > 0.1) {
+        context.rotate((action.dragTilt * Math.PI) / 180);
+      }
+      if (Math.abs(action.squish - 1) > 0.003 && !isHeroPet && !spirit) {
+        context.scale(1 / Math.sqrt(action.squish), action.squish);
+      }
+      context.translate(-canvas.width / 2, -baseline);
+    }
+
+    if (acting) {
       placeBody(context, acting, canvas.width / 2, baseline, 1, play.facing);
-    if (hero) {
+    }
+
+    if (isHeroPet) {
       const left = Math.floor((canvas.width - HERO_GRID) / 2);
       const top = baseline - HERO_BASELINE;
-      const rig = heroRigs.get(hero.id);
-      if (rig && cell !== undefined)
-        rig(context, cell / 40, left, top, HERO_GRID, play.facing);
-      else if (
-        rig &&
+      const rig = heroRigs.get(id);
+      const useGait =
         play.free &&
-        (play.wall || (play.frame >= 0 && play.sheet !== 'play'))
-      ) {
-        rig(context, 0, left, top, HERO_GRID, play.facing, {
-          stride: play.stride,
-          wall: play.grip,
-          running: play.sheet === 'run',
+        (play.wall !== 0 || (play.frame >= 0 && play.sheet !== 'play'));
+      const rigT = action.abilityT ?? 0;
+      if (rig) {
+        rig(context, rigT, left, top, HERO_GRID, play.facing, {
+          stride: useGait ? play.smoothStride : 0,
+          wall: useGait ? play.grip : 0,
+          running: useGait && play.sheet === 'run',
+          elapsed,
+          lookX: action.gazeX,
+          lookY: action.gazeY,
+          happy: action.happy,
+          sleeping: mood === 'Sleeping' && !play.free,
+          working: mood === 'Working' && !play.free,
+          dragging: action.dragging,
+          trickT: action.trickT ?? undefined,
+          squish: acting ? 1 : action.squish,
+          reduced,
         });
-      } else
-        drawHero(
-          context,
-          hero.image,
-          hero.pose,
-          left,
-          top,
-          HERO_GRID,
-          play.facing,
-        );
-      const offset = hero.pose.headX * play.facing;
-      const head = top + hero.pose.headY - hero.pose.lift;
+      }
       const center = left + HERO_GRID / 2;
+      const headOffset = Math.round(action.gazeX) * play.facing;
+      const headY = top + (mood === 'Sleeping' && !play.free ? 2 : 0);
       if (mood !== 'Sleeping' && outfit === 'beanie') {
         context.fillStyle = '#708b9a';
-        context.fillRect(center - 8 + offset, head + 3, 16, 3);
-        context.fillRect(center - 6 + offset, head + 1, 12, 2);
+        context.fillRect(center - 8 + headOffset, headY + 3, 16, 3);
+        context.fillRect(center - 6 + headOffset, headY + 1, 12, 2);
       } else if (mood !== 'Sleeping' && outfit === 'scarf') {
         context.fillStyle = '#c67557';
-        context.fillRect(center - 6, top + 20 - hero.pose.lift, 12, 2);
+        context.fillRect(center - 6, top + 20, 12, 2);
       }
-      if (mood === 'Working' && !acting) {
-        const deskY = top + 24 - hero.pose.lift;
-        context.fillStyle = '#594435';
-        context.fillRect(center - 5, deskY, 10, 4);
-        context.fillStyle = '#e8d1b2';
-        context.fillRect(center - 4, deskY, 8, 2);
-        context.fillStyle = '#aa866b';
-        context.fillRect(center, deskY, 1, 2);
+      if (!acting && !play.free && !action.dragging) {
+        drawMoodProp(context, mood, center, baseline, false);
       }
     } else if (spirit) {
-      spirit.paint(spiritPen, spirit.pose);
+      spirit.paint(spiritPen, spirit.pose, undefined, spirit.extras);
+      context.save();
       context.translate(canvas.width / 2, baseline);
       context.scale(play.facing, 1);
       const anchors = spiritAnchors[spirit.id];
@@ -417,9 +500,23 @@ export async function createHabitatRenderer(
         context.fillRect(-6, anchors.scarf + dy, 12, 2);
         context.fillRect(-4, anchors.scarf + 1 + dy, 3, 4);
       }
+      context.restore();
+      if (!acting && !play.free && !action.dragging) {
+        drawMoodProp(
+          context,
+          mood,
+          Math.round(canvas.width / 2),
+          baseline,
+          false,
+        );
+      }
     } else {
       const original = sprites.get(mood)!;
-      let sprite = rigFor(original, mood, life);
+      const happyEyes =
+        !reduced &&
+        mood === 'Idle' &&
+        (action.happy > 0.25 || action.petting > 0.2);
+      let sprite = rigFor(original, mood, life, happyEyes);
       if (play.frame >= 0) {
         const key = `${play.sheet}:${play.frame}:${outfit}`;
         let runner = runners.get(key);
@@ -431,15 +528,18 @@ export async function createHabitatRenderer(
       }
       const x = Math.floor((110 - sprite.width) / 2);
       const y = baseline - sprite.height;
-      // The shadow stays grounded while the character and wardrobe travel together.
       petContext.clearRect(0, 0, petLayer.width, petLayer.height);
       petContext.save();
-      petContext.translate(sway, -lift);
+      petContext.translate(motion.x, -motion.lift);
       if (play.facing === -1) {
         petContext.translate(110, 0);
         petContext.scale(-1, 1);
       }
-      for (const band of spriteBands(sprite.height, pose, breath)) {
+      for (const band of spriteBands(
+        sprite.height,
+        motion.pose,
+        motion.breath,
+      )) {
         petContext.drawImage(
           sprite,
           0,
@@ -452,12 +552,12 @@ export async function createHabitatRenderer(
           band.destinationHeight,
         );
       }
-      const head = anchorOffset(sprite.height, 0, pose, breath);
+      const head = anchorOffset(sprite.height, 0, motion.pose, motion.breath);
       const collar = anchorOffset(
         sprite.height,
         Math.min(sprite.height - 1, 76 - y),
-        pose,
-        breath,
+        motion.pose,
+        motion.breath,
       );
       petContext.translate(life.look, 0);
       if (play.frame < 0 && mood !== 'Sleeping' && outfit === 'beanie') {
@@ -473,28 +573,22 @@ export async function createHabitatRenderer(
         petContext.fillRect(43, 79 + collar, 5, 9);
       }
       petContext.restore();
-      // Resize the assembled pose once to keep the wardrobe and animation bands aligned.
       context.drawImage(petLayer, petLeft, petTop, petWidth, petHeight);
     }
+
     context.restore();
-    if (!play.free && decor === 'plant') {
-      context.fillStyle = '#77513c';
-      context.fillRect(23, 86, 12, 8);
-      context.fillStyle = '#b98963';
-      context.fillRect(24, 87, 10, 2);
-      context.fillStyle = '#638260';
-      context.fillRect(28, 77, 2, 10);
-      context.fillRect(23, 79, 6, 3);
-      context.fillRect(30, 76, 5, 3);
-    } else if (!play.free && decor === 'lantern') {
-      context.fillStyle = '#77513c';
-      context.fillRect(24, 80, 11, 14);
-      context.fillRect(27, 77, 5, 3);
-      context.fillStyle = '#edc574';
-      context.fillRect(26, 82, 7, 9);
-    }
-    // Read pixels only when a cached pose is created, never on every RAF frame.
-    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    drawDecor(context, decor, play.free);
+  };
+
+  const resolveMask = (maskKey: string): number[] => {
+    const cached = maskCache.get(maskKey);
+    if (cached) return cached.mask;
+    const { data } = bodyContext.getImageData(
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
     let signature = 2166136261;
     let mask: number[] = Array.from(
       { length: canvas.width * canvas.height },
@@ -504,31 +598,60 @@ export async function createHabitatRenderer(
         return 1;
       },
     );
-    // Share identical silhouettes, so color-only pose changes need no native IPC.
-    for (const cached of frames.values()) {
+    // Share identical silhouettes so color-only pose changes trigger zero native IPC.
+    for (const existing of maskCache.values()) {
       if (
-        signature === cached.signature &&
-        mask.every((value, index) => value === cached.mask[index])
+        signature === existing.signature &&
+        mask.every((value, index) => value === existing.mask[index])
       ) {
-        mask = cached.mask;
+        mask = existing.mask;
         break;
       }
     }
-    const result = { canvas: frame, mask, signature };
-    if (frames.size >= 240) frames.delete(frames.keys().next().value!);
-    frames.set(key, result);
-    return result;
+    if (maskCache.size >= 240) maskCache.delete(maskCache.keys().next().value!);
+    maskCache.set(maskKey, { mask, signature });
+    return mask;
   };
 
   return {
     replayAbility() {
-      replayAt = performance.now();
+      controller.triggerAbility(performance.now());
+    },
+    replayTrick() {
+      controller.triggerTrick(performance.now());
+    },
+    triggerHeadPat() {
+      controller.triggerHeadPat(performance.now());
+    },
+    triggerAlert() {
+      controller.triggerAlert(performance.now());
+    },
+    setDragging(dragging, tilt = 0) {
+      controller.setDragging(dragging, performance.now(), tilt);
+    },
+    setCatchReady(ready) {
+      controller.setCatchReady(ready);
+    },
+    setPointer(attention) {
+      controller.setPointer(attention, performance.now());
     },
     setAttention(horizontal) {
-      attention =
-        horizontal === null || !Number.isFinite(horizontal)
-          ? null
-          : Math.max(-1, Math.min(1, horizontal));
+      if (horizontal === null || !Number.isFinite(horizontal)) {
+        controller.setPointer(null, performance.now());
+      } else {
+        controller.setPointer(
+          {
+            x: Math.max(-1, Math.min(1, horizontal)),
+            y: 0,
+            inside: true,
+            near: true,
+          },
+          performance.now(),
+        );
+      }
+    },
+    getStatusLabel() {
+      return lastStatusLabel;
     },
     draw(
       mood,
@@ -537,8 +660,24 @@ export async function createHabitatRenderer(
       appearance = { decor: 'none', night: false },
     ) {
       const elapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+      const now = performance.now();
+      const id = appearance.companion ?? 'ember';
+      const outfit = appearance.outfit ?? 'none';
       const play = playPose(appearance.play, reduced);
       const displayMood: Mood = play.free ? 'Idle' : mood;
+      const excursion = play.free ? appearance.play : undefined;
+
+      const action = controller.step(now, {
+        companion: id,
+        mood: displayMood,
+        elapsedMs: elapsed,
+        roaming: play.free,
+        pounceAgeMs:
+          excursion?.action === 'pounce' ? excursion.elapsedMs : null,
+        reduced,
+      });
+      lastStatusLabel = action.statusLabel;
+
       const motion =
         play.frame >= 0
           ? { pose: 'rest' as const, x: 0, lift: play.lift, breath: 0 }
@@ -547,38 +686,29 @@ export async function createHabitatRenderer(
         play.frame >= 0
           ? { blink: false, ear: 0, tail: 0, look: 0 }
           : { ...lifeAt(displayMood, elapsed, reduced) };
-      const delta = Math.max(0, Math.min(100, elapsed - lastElapsed));
-      lastElapsed = elapsed;
-      gaze += ((attention ?? 0) - gaze) * (1 - Math.exp(-delta / 150));
-      if (
-        !reduced &&
-        displayMood === 'Idle' &&
-        play.frame < 0 &&
-        (attention !== null || Math.abs(gaze) > 0.1)
-      )
-        life.look = Math.round(gaze);
-      const id = appearance.companion ?? 'ember';
-      const image = id && heroImages.get(id);
-      const excursion = play.free ? appearance.play : undefined;
-      const manualAge = performance.now() - replayAt;
-      const reactionAge =
-        manualAge < ABILITY_MS
-          ? manualAge
-          : displayMood === 'Happy'
-            ? elapsed
-            : excursion?.action === 'pounce'
-              ? excursion.elapsedMs
-              : manualAge;
-      const t = abilityTime(
-        elapsed,
-        reactionAge,
-        !play.free && displayMood === 'Idle',
-        reduced,
-      );
-      // Cache silhouettes at animation-cell cadence. The light and particle passes still run at display cadence.
-      const cell = t === null ? undefined : Math.floor(t * 40);
+
+      if (!reduced && displayMood === 'Idle' && play.frame < 0) {
+        if (action.proximity > 0.08 || Math.abs(action.gazeX) > 0.1) {
+          life.look = Math.round(action.gazeX);
+        }
+        // Happy faster tail-wag & ear perk during petting or approach!
+        if (action.petting > 0.15 || action.happy > 0.25) {
+          life.tail = Math.round(Math.sin(elapsed / 95) * 2);
+        }
+        if (action.perkAge >= 0 && action.perkAge < 220) {
+          life.ear = -1;
+        }
+      }
+
+      const activeAbilityT = action.abilityT;
+      const activeTrickT = activeAbilityT === null ? action.trickT : null;
       const acting =
-        cell === undefined ? undefined : abilityPose(id, cell / 40);
+        activeAbilityT !== null
+          ? abilityPose(id, activeAbilityT)
+          : activeTrickT !== null
+            ? trickPose(id, activeTrickT)
+            : undefined;
+
       let spirit: SpiritFrame | undefined;
       if (id !== 'ember' && !isHero(id)) {
         const paint = spiritPets.get(id)!;
@@ -594,106 +724,226 @@ export async function createHabitatRenderer(
           kind: id,
           mood: petMood,
           elapsed,
-          curious: attention !== null,
-          look: gaze,
+          curious: action.proximity > 0.1,
+          look: action.gazeX,
           reduced,
         });
-        // The face renderer uses five discrete eyelid heights.
         pose.eyes = Math.round(pose.eyes * 5) / 5;
+        if (!reduced && action.happy > 0.25 && petMood !== 'sleeping') {
+          pose.happy = true;
+        }
         if (excursion?.action === 'walk' || excursion?.action === 'run') {
           const running = excursion.action === 'run';
           if (id === 'moss') {
-            // A rabbit gathers its hind legs, springs, then settles onto both feet.
-            pose.lift = Math.max(0, play.stride) * (running ? 3 : 2);
-            pose.inhale = Math.min(0, play.stride);
+            pose.lift = Math.max(0, play.smoothStride) * (running ? 3.2 : 2.1);
+            pose.inhale = Math.min(0, Math.round(play.smoothStride * 0.6));
           } else if (id === 'blue-jelly') {
-            pose.lift += Math.abs(play.stride) * (running ? 1.5 : 0.75);
+            pose.lift += Math.abs(play.smoothStride) * (running ? 1.6 : 0.85);
           } else {
-            pose.lift = Math.abs(play.stride) * (running ? 1 : 0.5);
-            pose.inhale = Math.round(play.stride / 3);
+            pose.lift = Math.abs(play.smoothStride) * (running ? 1.15 : 0.6);
+            pose.inhale = Math.round(play.smoothStride / 3);
           }
-          pose.lean = Math.round(play.stride / 2);
+          pose.lean = Math.round(play.smoothStride / 2);
         } else if (play.wall) {
-          pose.lift = Math.abs(play.stride);
-          pose.lean = play.stride;
-          pose.inhale = Math.round(play.stride / 2);
-        } else if (excursion?.action === 'hide') pose.inhale = -4;
-        spirit = { id, paint, pose };
+          pose.lift =
+            Math.abs(play.smoothStride) * (id === 'blue-jelly' ? 1.3 : 1);
+          pose.lean =
+            id === 'blue-jelly'
+              ? Math.round(play.smoothStride * 0.4)
+              : Math.round(play.smoothStride);
+          pose.inhale = Math.round(play.smoothStride / 2);
+        } else if (excursion?.action === 'hide') {
+          pose.inhale = -4;
+        }
+
+        const earPulse =
+          !reduced &&
+          petMood !== 'sleeping' &&
+          (elapsed % 6800 < 220 ||
+            (action.perkAge >= 0 && action.perkAge < 260))
+            ? 2
+            : 0;
+        const tailBoost = action.petting > 0.15 ? 2.1 : 1;
+        const tailWave =
+          !reduced && petMood !== 'sleeping'
+            ? Math.sin(elapsed / (520 / tailBoost)) * (2.6 + action.happy * 1.4)
+            : 0;
+        const glow =
+          activeAbilityT !== null
+            ? 0.9
+            : activeTrickT !== null
+              ? 0.65
+              : action.happy > 0.2
+                ? 0.55
+                : petMood === 'working'
+                  ? 0.28
+                  : 0.12;
+        spirit = {
+          id,
+          paint,
+          pose,
+          extras: {
+            elapsed,
+            squish: acting ? 1 : action.squish,
+            lookY: action.gazeY,
+            earTwitch: earPulse,
+            tailWave,
+            blush: Math.max(action.petting, action.happy * 0.8),
+            glow,
+            reduced,
+          },
+        };
       }
-      const hero =
-        isHero(id) && image
-          ? {
-              id,
-              image,
-              pose: heroPose(
-                id,
-                acting
-                  ? 'idle'
-                  : excursion
-                    ? heroRoaming[excursion.action]
-                    : heroMoods[displayMood],
-                excursion &&
-                  (excursion.action === 'walk' ||
-                    excursion.action === 'run' ||
-                    play.wall)
-                  ? (excursion.gaitMs ?? excursion.elapsedMs)
-                  : (excursion?.elapsedMs ?? elapsed),
-                reduced,
-                gaze,
-              ),
-            }
-          : undefined;
-      const frame = frameFor(
-        displayMood,
-        motion,
-        appearance.decor,
-        appearance.outfit ?? 'none',
-        life,
-        play,
-        hero,
-        spirit,
-        acting,
-        cell,
-      );
-      const particles =
-        !reduced && (displayMood === 'TeaBreak' || displayMood === 'Sleeping');
-      if (
-        lastCanvas !== frame.canvas ||
-        particles ||
-        acting ||
-        lastHadParticles ||
-        lastNight !== appearance.night
-      ) {
+
+      // Quantized silhouette key so identical silhouettes reuse their exact hit-mask without IPC churn.
+      const actBucket =
+        activeAbilityT !== null
+          ? `a:${Math.floor(activeAbilityT * 24)}`
+          : activeTrickT !== null
+            ? `t:${Math.floor(activeTrickT * 18)}`
+            : 'n';
+      const dynBucket = reduced
+        ? 'r'
+        : `${Math.round(action.lift)}:${Math.round(action.lean)}:${Math.round(action.squish * 10)}:${Math.round(action.dragTilt / 4)}:${action.dragging ? 1 : 0}`;
+      const maskKey = isHero(id)
+        ? `h:${id}:${displayMood}:${appearance.decor}:${outfit}:${play.facing}:${play.free}:${play.wall}:${play.grip}:${play.stride}:${play.sheet}:${Math.round(action.gazeX)}:${actBucket}:${dynBucket}`
+        : spirit
+          ? `s:${id}:${displayMood}:${appearance.decor}:${outfit}:${play.facing}:${play.free}:${play.wall}:${play.grip}:${Math.round(spirit.pose.lift)}:${spirit.pose.inhale}:${spirit.pose.lean}:${actBucket}:${dynBucket}`
+          : `e:${displayMood}:${motion.pose}:${motion.x}:${motion.lift}:${motion.breath}:${appearance.decor}:${outfit}:${life.ear}:${life.tail}:${life.look}:${play.sheet}:${play.frame}:${play.facing}:${play.free}:${play.wall}:${play.grip}:${actBucket}:${dynBucket}`;
+
+      const hasVfx =
+        !reduced &&
+        (displayMood === 'TeaBreak' ||
+          displayMood === 'Sleeping' ||
+          activeAbilityT !== null ||
+          activeTrickT !== null ||
+          action.petting > 0.16 ||
+          (action.blissAge >= 0 && action.blissAge < 1100) ||
+          (action.perkAge >= 0 && action.perkAge < 520) ||
+          (action.startleAge >= 0 && action.startleAge < 600) ||
+          (action.landingAge >= 0 && action.landingAge < 520) ||
+          (action.alertAge >= 0 && action.alertAge < 900) ||
+          action.catchReady ||
+          (play.free &&
+            (play.sheet === 'run' || (id === 'iron-man' && play.wall !== 0))));
+
+      const paintKey =
+        reduced || (!hasVfx && !play.free && !isHero(id) && !spirit)
+          ? `${maskKey}:${life.blink}:${action.happy > 0.25 ? 1 : 0}:${appearance.night ? 1 : 0}`
+          : `live:${now}:${elapsed}:${maskKey}`;
+
+      if (paintKey !== lastPaintKey || !maskCache.has(maskKey)) {
+        paintBody(
+          id,
+          displayMood,
+          elapsed,
+          reduced,
+          motion,
+          appearance.decor,
+          outfit,
+          life,
+          play,
+          action,
+          acting,
+          spirit,
+        );
+        lastMask = resolveMask(maskKey);
+
         output.clearRect(0, 0, canvas.width, canvas.height);
         output.imageSmoothingEnabled = false;
-        if (acting && t !== null)
+
+        if (!reduced && acting && activeAbilityT !== null) {
           drawAbility(
             output,
             id,
-            t,
+            activeAbilityT,
             acting,
             canvas.width / 2,
             baseline,
             1,
             play.facing,
             false,
-            cell! / 40,
+            activeAbilityT,
           );
-        output.drawImage(frame.canvas, 0, 0);
-        if (acting && t !== null)
+        } else if (!reduced && acting && activeTrickT !== null) {
+          drawTrick(
+            output,
+            id,
+            activeTrickT,
+            acting,
+            canvas.width / 2,
+            baseline,
+            1,
+            play.facing,
+            false,
+            activeTrickT,
+          );
+        }
+
+        output.drawImage(bodyCanvas, 0, 0);
+
+        if (!reduced && acting && activeAbilityT !== null) {
           drawAbility(
             output,
             id,
-            t,
+            activeAbilityT,
             acting,
             canvas.width / 2,
             baseline,
             1,
             play.facing,
             true,
-            cell! / 40,
+            activeAbilityT,
           );
-        if (particles) drawParticles(output, displayMood, elapsed);
+        } else if (!reduced && acting && activeTrickT !== null) {
+          drawTrick(
+            output,
+            id,
+            activeTrickT,
+            acting,
+            canvas.width / 2,
+            baseline,
+            1,
+            play.facing,
+            true,
+            activeTrickT,
+          );
+        }
+
+        if (!reduced) {
+          drawAmbientEffects(
+            output,
+            id,
+            {
+              elapsed,
+              petting: action.petting,
+              blissAge: action.blissAge,
+              perkAge: action.perkAge,
+              startleAge: action.startleAge,
+              landingAge: action.landingAge,
+              alertAge: action.alertAge,
+              catchReady: action.catchReady,
+              running: play.free && play.sheet === 'run',
+              flying:
+                id === 'iron-man' &&
+                ((play.free && (play.sheet === 'run' || play.wall !== 0)) ||
+                  action.dragging),
+              dragging: action.dragging,
+            },
+            canvas.width / 2 + action.lean,
+            baseline - action.lift,
+            1,
+            play.facing,
+          );
+        }
+
+        if (
+          !reduced &&
+          (displayMood === 'TeaBreak' || displayMood === 'Sleeping')
+        ) {
+          drawParticles(output, displayMood, elapsed);
+        }
+
         if (appearance.night) {
           output.save();
           output.globalCompositeOperation = 'source-atop';
@@ -701,12 +951,11 @@ export async function createHabitatRenderer(
           output.fillRect(0, 0, canvas.width, canvas.height);
           output.restore();
         }
+        lastPaintKey = paintKey;
       }
-      lastCanvas = frame.canvas;
-      lastHadParticles = particles || !!acting;
-      lastNight = appearance.night;
-      // Particles remain decorative and click-through, even where visibly painted.
-      return frame.mask;
+
+      // Particles and decorative VFX remain click-through even where visibly painted.
+      return lastMask;
     },
   };
 }

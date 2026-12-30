@@ -47,6 +47,7 @@ export function playPose(play?: PetPlay, reduced = false) {
       wall: 0,
       grip: 0,
       stride: 0,
+      smoothStride: 0,
     };
   const time = safeTime(play.elapsedMs);
   const wall =
@@ -72,10 +73,11 @@ export function playPose(play?: PetPlay, reduced = false) {
     locomotion && Number.isFinite(play.gaitMs) ? safeTime(play.gaitMs!) : time;
   const cycle = play.action === 'run' ? 560 : 880;
   const progress = (gait % cycle) / cycle;
-  // Reverse the footfalls on descent. Quantized contacts keep native hit masks reusable.
-  const stride = locomotion
-    ? Math.round(4 * Math.sin(progress * Math.PI * 2)) * (wall === -1 ? -1 : 1)
+  // Reverse the footfalls on descent. Keep quantized stride for Ember masks plus continuous float for smooth rigs.
+  const rawStride = locomotion
+    ? 4 * Math.sin(progress * Math.PI * 2) * (wall === -1 ? -1 : 1)
     : 0;
+  const stride = locomotion ? Math.round(rawStride) : 0;
   const sheet: PlaySheet =
     play.action === 'run'
       ? 'run'
@@ -112,6 +114,7 @@ export function playPose(play?: PetPlay, reduced = false) {
     wall,
     grip,
     stride,
+    smoothStride: rawStride,
   };
 }
 

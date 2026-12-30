@@ -97,6 +97,7 @@ pub fn run() {
             shell::set_pet_alert_interactive,
             roaming::play_snapshot,
             roaming::set_play_context,
+            roaming::set_play_companion,
             roaming::set_playful_roaming,
             roaming::start_water_walk,
             roaming::return_water_walk,

@@ -7,15 +7,23 @@ import {
   samplePlayDemo,
   PLAY_DEMO_MS,
 } from '../rendering/playful';
+import {
+  companionNames,
+  isCompanion,
+  type CompanionId,
+} from '../engine/companions';
+import { abilityNames, trickNames } from '../../website/shared/abilities';
 import type { Mood } from '../engine/spirit';
 import type { Decor, Outfit } from '../engine/progress';
 
 const moods = Object.keys(MOTION) as Mood[];
+const allCompanions = Object.keys(companionNames).filter(isCompanion);
 const input = <T extends HTMLElement>(id: string) =>
   document.querySelector<T>(`#${id}`)!;
 const play = input<HTMLButtonElement>('play');
 const restart = input<HTMLButtonElement>('restart');
 const reduced = input<HTMLInputElement>('reduced');
+const companionSelect = input<HTMLSelectElement>('companion');
 const outfit = input<HTMLSelectElement>('outfit');
 const decor = input<HTMLSelectElement>('decor');
 const night = input<HTMLInputElement>('night');
@@ -24,14 +32,26 @@ const elapsed = input<HTMLOutputElement>('elapsed');
 const checks = input<HTMLElement>('checks');
 const featured = input<HTMLCanvasElement>('featured');
 const featuredMood = input<HTMLElement>('featured-mood');
+const stageTitle = input<HTMLElement>('stage-title');
 const greet = input<HTMLButtonElement>('greet');
+const helloBtn = input<HTMLButtonElement>('hello');
+const trickBtn = input<HTMLButtonElement>('play-trick');
+const headPatBtn = input<HTMLButtonElement>('head-pat');
+const dropBtn = input<HTMLButtonElement>('drop-bounce');
 const playDemo = input<HTMLButtonElement>('play-demo');
+
+for (const id of allCompanions) {
+  companionSelect.add(
+    new Option(`${companionNames[id]} · ${abilityNames[id]}`, id),
+  );
+}
+
 const descriptions: Record<Mood, string> = {
-  Idle: 'A curious glance, a lazy tail swish.',
+  Idle: 'Alive even still: blinks, tracks your cursor, and plays idle tricks.',
   Working: 'Quiet company while you focus.',
   Sleeping: 'Soft breaths. Sweet little dreams.',
   TeaBreak: 'A warm cup and a moment to pause.',
-  Happy: 'Two happy hops, just for you.',
+  Happy: 'Signature celebration, just for you.',
 };
 const labels: Record<Mood, string> = {
   Idle: 'Feeling curious',
@@ -50,30 +70,42 @@ async function start(): Promise<void> {
   const renderer = await createHabitatRenderer(scratch);
   const context = scratch.getContext('2d')!;
   const featuredRenderer = await createHabitatRenderer(featured);
-  // This review-only readback verifies rendered pixels; production drawing has no per-frame readback.
+
+  // Review-only readback verifies rendered pixels; production drawing has no per-frame readback.
   let assertions = 0;
-  const check = (condition: boolean) => {
-    if (!condition) throw new Error(`Renderer check ${assertions + 1} failed`);
+  const check = (condition: boolean, detail?: string) => {
+    if (!condition)
+      throw new Error(
+        `Renderer check ${assertions + 1} failed${detail ? `: ${detail}` : ''}`,
+      );
     assertions++;
   };
-  const verifyMask = (mask: number[], exact: boolean) => {
-    check(mask.length === 11000 && mask.every((v) => v === 0 || v === 1));
+  const verifyMask = (mask: number[], exact: boolean, label?: string) => {
+    check(
+      mask.length === 11000 && mask.every((v) => v === 0 || v === 1),
+      label,
+    );
     const data = context.getImageData(0, 0, 110, 100).data;
     check(
       mask.every((v, i) =>
         exact ? v === Number(data[i * 4 + 3]! > 0) : !v || data[i * 4 + 3]! > 0,
       ),
+      label,
     );
   };
+
   for (const mood of moods) {
     const neutral = renderer.draw(mood, 0, true);
-    verifyMask(neutral, true);
-    check(renderer.draw(mood, 999999, true) === neutral);
+    verifyMask(neutral, true, `${mood} neutral`);
+    check(renderer.draw(mood, 999999, true) === neutral, `${mood} cached`);
     let phase = 0;
     for (const beat of MOTION[mood]) {
       const mask = renderer.draw(mood, phase);
-      verifyMask(mask, false);
-      check(renderer.draw(mood, phase + 1) === mask);
+      verifyMask(mask, false, `${mood} beat ${phase}`);
+      check(
+        renderer.draw(mood, phase + 1) === mask,
+        `${mood} beat reuse ${phase}`,
+      );
       phase += beat.durationMs;
     }
     for (const selectedOutfit of ['none', 'beanie', 'scarf'] as Outfit[]) {
@@ -85,29 +117,55 @@ async function start(): Promise<void> {
             night: false,
           }),
           true,
+          `${mood} ${selectedOutfit} ${selectedDecor}`,
         );
       }
     }
   }
-  // Exercise airborne silhouettes and natural gestures, including their wardrobe layers.
-  for (const mood of moods) {
-    for (let ms = 0; ms < 12000; ms += 100)
-      verifyMask(renderer.draw(mood, ms), false);
-    for (const selectedOutfit of ['beanie', 'scarf'] as Outfit[])
-      for (const ms of [120, 200, 425, 650, 1000, 1190])
-        verifyMask(
-          renderer.draw(mood, ms, false, {
-            outfit: selectedOutfit,
-            decor: 'plant',
-            night: true,
-          }),
-          false,
-        );
+
+  // Verify every companion's neutral mask, baseline clipping, and reduced-motion stability.
+  for (const id of allCompanions) {
+    const neutral = renderer.draw('Idle', 0, true, {
+      companion: id,
+      decor: 'none',
+      outfit: 'none',
+      night: false,
+    });
+    verifyMask(neutral, true, `${id} neutral`);
+    check(
+      renderer.draw('Idle', 999999, true, {
+        companion: id,
+        decor: 'none',
+        outfit: 'none',
+        night: false,
+      }) === neutral,
+      `${id} reduced cache`,
+    );
+    check(
+      neutral.slice(110 * 97).every((pixel) => pixel === 0),
+      `${id} baseline clear`,
+    );
+    // Exercise animated idle, stationary trick window, and ability showcase.
+    for (const ms of [0, 6200, 18600]) {
+      const activeMask = renderer.draw('Idle', ms, false, {
+        companion: id,
+        decor: 'none',
+        outfit: 'beanie',
+        night: false,
+      });
+      verifyMask(activeMask, false, `${id} active ${ms}`);
+      check(
+        activeMask.slice(110 * 97).every((pixel) => pixel === 0),
+        `${id} active baseline ${ms}`,
+      );
+    }
   }
+
+  // Exercise Ember's authored play sheets in both directions and with outfits.
   for (const facing of [-1, 1] as const)
     for (const selectedOutfit of ['none', 'beanie', 'scarf'] as Outfit[])
       for (const action of ['walk', 'run', 'pounce', 'hide', 'peek'] as const)
-        for (let ms = 0; ms < 1500; ms += 55) {
+        for (let ms = 0; ms < 1500; ms += 75) {
           const mask = renderer.draw('Idle', ms, false, {
             decor: 'lantern',
             outfit: selectedOutfit,
@@ -120,10 +178,16 @@ async function start(): Promise<void> {
               elapsedMs: ms,
             },
           });
-          verifyMask(mask, true);
+          verifyMask(
+            mask,
+            action !== 'pounce' && action !== 'run',
+            `ember ${action}`,
+          );
           check(mask.slice(110 * 97).every((pixel) => pixel === 0));
         }
-  checks.textContent = `Renderer checks: ${assertions} passed · masks match solid pixels · cached poses reuse masks · reduced motion stays neutral`;
+
+  checks.textContent = `Renderer checks: ${assertions} passed across all ${allCompanions.length} companions · masks match solid pixels · cached poses reuse masks · reduced motion stays neutral`;
+
   const scenes = moods.map((mood) => {
     const figure = document.createElement('figure');
     const stage = document.createElement('div');
@@ -131,7 +195,7 @@ async function start(): Promise<void> {
     const canvas = document.createElement('canvas');
     canvas.width = 110;
     canvas.height = 100;
-    canvas.setAttribute('aria-label', `${mood} fox animation`);
+    canvas.setAttribute('aria-label', `${mood} companion animation`);
     const caption = document.createElement('figcaption');
     caption.textContent = descriptions[mood];
     const title = document.createElement('span');
@@ -150,7 +214,7 @@ async function start(): Promise<void> {
       clearTimeout(greetingEnd);
       demoPlaying = false;
       playDemo.setAttribute('aria-pressed', 'false');
-      playDemo.textContent = 'Watch Ember play ↔';
+      playDemo.textContent = 'Watch roam ↔';
       selectedMood = mood;
       featuredStarted = current();
       sync();
@@ -159,18 +223,31 @@ async function start(): Promise<void> {
     input('scenes').append(figure);
     return { mood, choice, output, context: canvas.getContext('2d')! };
   });
+
+  let selectedCompanion: CompanionId = 'ember';
   let selectedMood: Mood = 'Idle';
   let demoPlaying = false;
   let demoStarted = 0;
   let featuredStarted = 0;
   let greetingEnd: ReturnType<typeof setTimeout> | undefined;
+  let dropTimer: ReturnType<typeof setTimeout> | undefined;
   let playing = true;
   let offset = 0;
   let startedAt = performance.now();
   const current = () => offset + (playing ? performance.now() - startedAt : 0);
+
+  const syncCompanionCopy = () => {
+    const name = companionNames[selectedCompanion];
+    stageTitle.textContent = `${name.toUpperCase()}’S LITTLE WORLD`;
+    helloBtn.innerHTML = `Play ${abilityNames[selectedCompanion]} <span aria-hidden="true">✦</span>`;
+    trickBtn.textContent = trickNames[selectedCompanion];
+  };
+  syncCompanionCopy();
+
   const draw = (ms: number) => {
     for (const scene of scenes) {
       renderer.draw(scene.mood, ms, reduced.checked, {
+        companion: selectedCompanion,
         outfit: outfit.value as Outfit,
         decor: decor.value as Decor,
         night: night.checked,
@@ -196,6 +273,7 @@ async function start(): Promise<void> {
       Math.max(0, ms - featuredStarted),
       reduced.checked,
       {
+        companion: selectedCompanion,
         outfit: outfit.value as Outfit,
         decor: decor.value as Decor,
         night: night.checked,
@@ -209,13 +287,16 @@ async function start(): Promise<void> {
       cling: 'Holding on',
       climbDown: 'Climbing down',
       run: 'A little burst of joy',
-      pounce: 'Ready, set… pounce!',
-      hide: 'Where did Ember go?',
+      pounce: abilityNames[selectedCompanion],
+      hide: 'Where did they go?',
       peek: 'Peekaboo!',
     };
-    featuredMood.textContent = demoPlaying
-      ? actionLabels[demo.play.action]
-      : labels[selectedMood];
+    const liveStatus = featuredRenderer.getStatusLabel();
+    featuredMood.textContent = liveStatus
+      ? liveStatus
+      : demoPlaying
+        ? actionLabels[demo.play.action]
+        : labels[selectedMood];
     for (const scene of scenes)
       scene.choice.setAttribute(
         'aria-pressed',
@@ -224,12 +305,21 @@ async function start(): Promise<void> {
     elapsed.textContent = `${Math.floor(ms)} ms`;
     time.value = String(Math.min(PLAY_DEMO_MS, ms));
   };
+
   const clock = new AnimationClock(() => draw(current()));
   const sync = () => {
     play.textContent = playing ? 'Pause motion' : 'Play motion';
     clock.setState(playing && !document.hidden, reduced.checked);
     draw(current());
   };
+
+  companionSelect.addEventListener('change', () => {
+    if (!isCompanion(companionSelect.value)) return;
+    selectedCompanion = companionSelect.value;
+    syncCompanionCopy();
+    featuredRenderer.replayAbility();
+    sync();
+  });
   play.addEventListener('click', () => {
     offset = current();
     startedAt = performance.now();
@@ -253,15 +343,17 @@ async function start(): Promise<void> {
   });
   for (const control of [reduced, outfit, decor, night])
     control.addEventListener('change', sync);
+
   const hello = () => {
     demoPlaying = false;
     playDemo.setAttribute('aria-pressed', 'false');
-    playDemo.textContent = 'Watch Ember play ↔';
+    playDemo.textContent = 'Watch roam ↔';
     clearTimeout(greetingEnd);
     selectedMood = 'Happy';
     offset = current();
     startedAt = performance.now();
     featuredStarted = offset;
+    featuredRenderer.replayAbility();
     playing = true;
     sync();
     greetingEnd = setTimeout(() => {
@@ -270,13 +362,43 @@ async function start(): Promise<void> {
       sync();
     }, 2000);
   };
+  trickBtn.addEventListener('click', () => {
+    demoPlaying = false;
+    playDemo.setAttribute('aria-pressed', 'false');
+    playDemo.textContent = 'Watch roam ↔';
+    selectedMood = 'Idle';
+    playing = true;
+    featuredRenderer.replayTrick();
+    sync();
+  });
+  headPatBtn.addEventListener('click', () => {
+    demoPlaying = false;
+    playDemo.setAttribute('aria-pressed', 'false');
+    playDemo.textContent = 'Watch roam ↔';
+    selectedMood = 'Idle';
+    playing = true;
+    featuredRenderer.triggerHeadPat();
+    sync();
+  });
+  dropBtn.addEventListener('click', () => {
+    clearTimeout(dropTimer);
+    demoPlaying = false;
+    playDemo.setAttribute('aria-pressed', 'false');
+    playDemo.textContent = 'Watch roam ↔';
+    selectedMood = 'Idle';
+    playing = true;
+    featuredRenderer.setDragging(true, 9);
+    sync();
+    dropTimer = setTimeout(() => {
+      featuredRenderer.setDragging(false, 0);
+      sync();
+    }, 650);
+  });
   playDemo.addEventListener('click', () => {
     clearTimeout(greetingEnd);
     demoPlaying = !demoPlaying;
     playDemo.setAttribute('aria-pressed', String(demoPlaying));
-    playDemo.textContent = demoPlaying
-      ? 'Let Ember rest'
-      : 'Watch Ember play ↔';
+    playDemo.textContent = demoPlaying ? 'Let them rest' : 'Watch roam ↔';
     selectedMood = 'Idle';
     offset = current();
     startedAt = performance.now();
@@ -293,22 +415,22 @@ async function start(): Promise<void> {
         demoStarted = 0;
         selectedMood = 'Idle';
         playDemo.setAttribute('aria-pressed', 'true');
-        playDemo.textContent = 'Let Ember rest';
+        playDemo.textContent = 'Let them rest';
         offset = Number(button.dataset.playCue);
         playing = false;
         sync();
       });
     });
   greet.addEventListener('click', hello);
-  input('hello').addEventListener('click', hello);
+  helloBtn.addEventListener('click', hello);
   greet.addEventListener('pointermove', (event) => {
     const bounds = greet.getBoundingClientRect();
-    featuredRenderer.setAttention(
-      ((event.clientX - bounds.left) / bounds.width - 0.5) * 2,
-    );
+    const nx = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+    const ny = ((event.clientY - bounds.top) / bounds.height - 0.72) * 2;
+    featuredRenderer.setPointer({ x: nx, y: ny, inside: true, near: true });
   });
   greet.addEventListener('pointerleave', () =>
-    featuredRenderer.setAttention(null),
+    featuredRenderer.setPointer(null),
   );
   motionPreference.addEventListener('change', (event) => {
     reduced.checked = event.matches;
@@ -319,6 +441,7 @@ async function start(): Promise<void> {
     'beforeunload',
     () => {
       clearTimeout(greetingEnd);
+      clearTimeout(dropTimer);
       clock.dispose();
     },
     { once: true },

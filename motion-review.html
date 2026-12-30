@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ember’s little world · Bondex Buddy</title>
+    <title>Pet Action Studio · Bondex Buddy</title>
   </head>
   <body>
     <main>
       <nav class="topbar" aria-label="Preview navigation">
         <a class="brand" href="/">
           <span class="brand-mark" aria-hidden="true">✦</span> Bondex Buddy
-          <span class="brand-tag">PET STUDIO</span></a
+          <span class="brand-tag">PET ACTION STUDIO</span></a
         >
         <a class="text-link" href="/"
           >Open desktop preview <span aria-hidden="true">↗</span></a
@@ -18,19 +18,19 @@
       </nav>
       <header>
         <p class="eyebrow">
-          <span class="live-dot" aria-hidden="true"></span> A little life on
-          your desktop
+          <span class="live-dot" aria-hidden="true"></span> All 11 companions ·
+          60 fps smooth motion
         </p>
         <h1>Small paws. <em>Big personality.</em></h1>
         <p>
-          A curious glance. A sleepy blink. A happy little hop.<br />Spend a
-          moment with a more expressive Ember.
+          Stroke across any companion to pet them, trigger signature abilities
+          and stationary tricks, or test carry-and-drop physics.
         </p>
       </header>
       <section class="studio" aria-label="Interactive pet preview">
         <div class="featured-stage">
           <div class="stage-top">
-            <span>EMBER’S LITTLE WORLD</span
+            <span id="stage-title">EMBER’S LITTLE WORLD</span
             ><span id="featured-mood">Feeling curious</span>
           </div>
           <div class="pixel-stars" aria-hidden="true"></div>
@@ -38,7 +38,7 @@
             id="greet"
             class="featured-pet"
             type="button"
-            aria-label="Greet Ember and replay the happy hops"
+            aria-label="Greet companion and replay signature ability"
           >
             <canvas
               id="featured"
@@ -51,20 +51,23 @@
             <span></span><span></span><span></span><span></span><span></span>
           </div>
           <p class="stage-hint">
-            Move closer. Say hello. <span aria-hidden="true">♡</span>
+            Stroke back and forth to pet · Click for signature ability
+            <span aria-hidden="true">♡</span>
           </p>
         </div>
         <aside class="customize" aria-label="Customize the preview">
           <p class="eyebrow">Meet your desk companion</p>
-          <h2>A fox with a little<br />mind of its own.</h2>
+          <h2 id="customize-title">A companion with a<br />mind of its own.</h2>
           <p class="intro">
-            Ember blinks, fidgets, and looks your way. Click the fox for a tiny
-            celebration.
+            Every spirit and hero tracks your cursor, reacts to petting while
+            staying still, and performs unique tricks and signature abilities.
           </p>
           <div class="appearance-fields">
+            <label for="companion">Companion</label>
+            <select id="companion"></select>
             <label for="outfit">A little personality</label>
             <select id="outfit">
-              <option value="none">Just Ember</option>
+              <option value="none">No outfit</option>
               <option value="beanie">Cozy beanie</option>
               <option value="scarf">Autumn scarf</option>
             </select>
@@ -82,16 +85,27 @@
             ><input id="reduced" type="checkbox" /> Reduced motion</label
           >
           <button id="hello" class="primary" type="button">
-            Say hello to Ember <span aria-hidden="true">♡</span>
+            Play signature ability <span aria-hidden="true">✦</span>
           </button>
-          <button
-            id="play-demo"
-            class="secondary"
-            type="button"
-            aria-pressed="false"
-          >
-            Watch Ember play <span aria-hidden="true">↔</span>
-          </button>
+          <div class="action-grid">
+            <button id="play-trick" class="secondary" type="button">
+              Stationary trick
+            </button>
+            <button id="head-pat" class="secondary" type="button">
+              Head-pat ♡
+            </button>
+            <button id="drop-bounce" class="secondary" type="button">
+              Carry &amp; drop
+            </button>
+            <button
+              id="play-demo"
+              class="secondary"
+              type="button"
+              aria-pressed="false"
+            >
+              Watch roam ↔
+            </button>
+          </div>
           <p class="preview-note">
             A place to play. Your saved progress stays untouched.
           </p>
@@ -101,14 +115,14 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">Every mood has a moment</p>
-            <h2 id="moods-title">The many sides of Ember.</h2>
+            <h2 id="moods-title">The many sides of your companion.</h2>
           </div>
           <span class="section-note">Choose a mood to take a closer look</span>
         </div>
         <div
           id="scenes"
           class="scenes"
-          aria-label="Five animated fox moods"
+          aria-label="Five animated companion moods"
         ></div>
       </section>
       <details class="motion-details">
