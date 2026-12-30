@@ -10,7 +10,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
 const MAX_ITEMS: usize = 50;
@@ -367,7 +367,7 @@ pub fn clipboard_capture_status(
     window: WebviewWindow,
     state: tauri::State<'_, ClipboardState>,
 ) -> Result<CaptureStatus, String> {
-    crate::settings::require_settings(&window)?;
+    crate::settings::require_trusted(&window)?;
     let vault = state.0.lock().map_err(|e| e.to_string())?;
     Ok(CaptureStatus::from(&vault.snapshot))
 }
@@ -378,7 +378,7 @@ pub fn set_clipboard_capture(
     state: tauri::State<'_, ClipboardState>,
     enabled: bool,
 ) -> Result<CaptureStatus, String> {
-    crate::settings::require_settings(&window)?;
+    crate::settings::require_trusted(&window)?;
     let mut vault = state.0.lock().map_err(|e| e.to_string())?;
     apply_edit(
         &window,
@@ -386,7 +386,27 @@ pub fn set_clipboard_capture(
         if enabled { "enable" } else { "pause" },
         None,
     )?;
+    let _ = window.app_handle().emit("integrations-changed", ());
     Ok(CaptureStatus::from(&vault.snapshot))
+}
+
+#[tauri::command]
+pub fn allow_clipboard(
+    window: WebviewWindow,
+    state: tauri::State<'_, ClipboardState>,
+    clean_urls: bool,
+) -> Result<Snapshot, String> {
+    crate::settings::require_trusted(&window)?;
+    let mut vault = state.0.lock().map_err(|e| e.to_string())?;
+    let mut next = vault.clone();
+    next.edit("enable", None)?;
+    if clean_urls {
+        next.snapshot.auto_clean_urls = true;
+    }
+    save(&path(window.app_handle())?, &next)?;
+    *vault = next;
+    let _ = window.app_handle().emit("integrations-changed", ());
+    Ok(vault.snapshot.clone())
 }
 
 #[tauri::command]
@@ -396,7 +416,7 @@ pub fn set_clipboard_options(
     auto_clean_urls: bool,
     auto_clear_minutes: u8,
 ) -> Result<CaptureStatus, String> {
-    crate::settings::require_settings(&window)?;
+    crate::settings::require_trusted(&window)?;
     if !valid_clear_minutes(auto_clear_minutes) {
         return Err("Choose Off, 2, 5, or 15 minutes for clipboard auto-clear.".into());
     }
@@ -407,6 +427,7 @@ pub fn set_clipboard_options(
     next.snapshot.revision += 1;
     save(&path(window.app_handle())?, &next)?;
     *vault = next;
+    let _ = window.app_handle().emit("integrations-changed", ());
     Ok(CaptureStatus::from(&vault.snapshot))
 }
 
@@ -418,11 +439,12 @@ pub fn clipboard_edit(
     id: Option<u64>,
 ) -> Result<Snapshot, String> {
     crate::panel::require_panel(&window)?;
-    if matches!(action.as_str(), "enable" | "pause") {
-        return Err("Manage clipboard capture in Settings.".into());
-    }
+    let notify = matches!(action.as_str(), "enable" | "pause");
     let mut vault = state.0.lock().map_err(|e| e.to_string())?;
     apply_edit(&window, &mut vault, &action, id)?;
+    if notify {
+        let _ = window.app_handle().emit("integrations-changed", ());
+    }
     Ok(vault.snapshot.clone())
 }
 

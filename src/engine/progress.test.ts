@@ -252,6 +252,7 @@ it('round-trips pocket size, keep-awake focus, and modular tool toggles with saf
     ...freshProgress(),
     pocketSize: 'spacious' as const,
     keepAwakeFocus: true,
+    setupDone: true,
     tools: {
       clipboard: true,
       files: false,

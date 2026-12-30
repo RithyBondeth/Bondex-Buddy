@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { relativeTime, selectClips, type Clip } from './model';
+import {
+  formatTokensCompact,
+  relativeTime,
+  selectClips,
+  type Clip,
+} from './model';
 
 const entries: Clip[] = [
   { id: 1, text: 'older PIN', pinned: true, copiedAt: 1 },
@@ -19,5 +24,14 @@ describe('clipboard search', () => {
     expect(relativeTime(200, 100)).toBe('Just now');
     expect(relativeTime(0, 125_000)).toBe('2m ago');
     expect(relativeTime(0, 7_200_000)).toBe('2h ago');
+    expect(relativeTime(0, 3 * 86_400_000)).toBe('3d ago');
+  });
+  it('formats compact token counts across scales', () => {
+    expect(formatTokensCompact(850)).toBe('850');
+    expect(formatTokensCompact(1_400)).toBe('1.4K');
+    expect(formatTokensCompact(42_500)).toBe('42.5K');
+    expect(formatTokensCompact(250_000)).toBe('250K');
+    expect(formatTokensCompact(1_250_000)).toBe('1.25M');
+    expect(formatTokensCompact(12_400_000)).toBe('12.4M');
   });
 });

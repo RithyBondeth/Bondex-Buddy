@@ -8,19 +8,59 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::WebviewWindow;
+use tauri::{Emitter, Manager, WebviewWindow};
 
+use crate::agent_local::{self, LocalDiscovery, LocalSession, RateLimits};
 use crate::agent_usage::{self, OPT_IN_FILE, Tokens, Usage};
 
 const LIMIT: u64 = 1_048_576;
 const STALE_MS: u64 = 15 * 60_000;
 const RETAIN_MS: u64 = 24 * 60 * 60_000;
+const LOCAL_CACHE_MS: u64 = 12_000;
 const MARKER: &str = "--buddy-agent-hook";
 const AGENTS: [&str; 5] = ["codex", "claude", "gemini", "antigravity", "cursor"];
 const ANTIGRAVITY_HOOK: &str = "bondex-buddy-observer";
 
 #[derive(Default)]
-pub struct AgentSetup(Mutex<()>);
+struct CachedLocal {
+    key: String,
+    at_ms: u64,
+    data: LocalDiscovery,
+}
+
+#[derive(Default)]
+pub struct AgentSetup {
+    setup: Mutex<()>,
+    local_cache: Mutex<Option<CachedLocal>>,
+}
+
+impl AgentSetup {
+    fn invalidate_cache(&self) {
+        if let Ok(mut slot) = self.local_cache.lock() {
+            *slot = None;
+        }
+    }
+
+    fn discover_local(&self, connected: &[&str], now: u64, include_tokens: bool) -> LocalDiscovery {
+        let key = format!("{}:{include_tokens}", connected.join(","));
+        if let Ok(slot) = self.local_cache.lock()
+            && let Some(cached) = slot.as_ref()
+            && cached.key == key
+            && now.saturating_sub(cached.at_ms) < LOCAL_CACHE_MS
+        {
+            return cached.data.clone();
+        }
+        let data = agent_local::discover(connected, now, include_tokens);
+        if let Ok(mut slot) = self.local_cache.lock() {
+            *slot = Some(CachedLocal {
+                key,
+                at_ms: now,
+                data: data.clone(),
+            });
+        }
+        data
+    }
+}
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -631,7 +671,48 @@ fn write_event(folder: &Path, mut event: AgentEvent) -> Result<(), String> {
 pub struct Connection {
     agent: String,
     installed: bool,
+    detected: bool,
     error: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectFailure {
+    agent: String,
+    error: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchConnectResult {
+    connected: Vec<String>,
+    failed: Vec<ConnectFailure>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSummary {
+    name: String,
+    agents: Vec<String>,
+    sessions: usize,
+    requests: u32,
+    tool_calls: u32,
+    model: Option<String>,
+    tokens: Option<Tokens>,
+    last_active_at: u64,
+    live: bool,
+    latest_session: String,
+    latest_agent: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageTotals {
+    sessions: usize,
+    projects: usize,
+    requests: u32,
+    tool_calls: u32,
+    tokens: Option<Tokens>,
 }
 
 #[derive(Serialize)]
@@ -642,6 +723,9 @@ pub struct Snapshot {
     cue: Option<AgentEvent>,
     handoffs: Vec<AgentEvent>,
     usage: Vec<ProviderUsage>,
+    projects: Vec<ProjectSummary>,
+    rate_limits: Vec<RateLimits>,
+    totals: UsageTotals,
     token_usage_enabled: bool,
 }
 
@@ -650,12 +734,17 @@ pub struct Snapshot {
 struct ProviderUsage {
     agent: String,
     sessions: usize,
+    projects: usize,
     requests: u32,
     tool_calls: u32,
     tool_failures: u32,
     model_calls: u32,
     thinking_ms: u64,
     latest_tokens: Option<Tokens>,
+    total_tokens: Option<Tokens>,
+    primary_model: Option<String>,
+    last_active_at: Option<u64>,
+    top_projects: Vec<String>,
     recent_tokens_only: bool,
     token_signal_at: Option<u64>,
 }
@@ -665,6 +754,9 @@ fn summarize_usage(agent: &str, sessions: &[AgentEvent]) -> ProviderUsage {
         agent: agent.into(),
         ..ProviderUsage::default()
     };
+    let mut project_set = std::collections::BTreeSet::new();
+    let mut project_recency: std::collections::HashMap<&str, u64> =
+        std::collections::HashMap::new();
     for session in sessions.iter().filter(|session| session.agent == agent) {
         usage.sessions += 1;
         usage.requests = usage.requests.saturating_add(session.requests);
@@ -674,16 +766,156 @@ fn summarize_usage(agent: &str, sessions: &[AgentEvent]) -> ProviderUsage {
             .saturating_add(session.usage.tool_failures);
         usage.model_calls = usage.model_calls.saturating_add(session.usage.model_calls);
         usage.thinking_ms = usage.thinking_ms.saturating_add(session.usage.thinking_ms);
-        if session.usage.tokens.is_some()
-            && (usage.latest_tokens.is_none()
-                || session.usage.token_signal_at > usage.token_signal_at)
-        {
-            usage.latest_tokens = session.usage.tokens;
-            usage.recent_tokens_only = session.usage.recent_tokens_only;
-            usage.token_signal_at = session.usage.token_signal_at;
+        if usage.last_active_at.is_none_or(|t| session.updated_at > t) {
+            usage.last_active_at = Some(session.updated_at);
+            if session.model.is_some() {
+                usage.primary_model = session.model.clone();
+            }
+        } else if usage.primary_model.is_none() && session.model.is_some() {
+            usage.primary_model = session.model.clone();
+        }
+        if !session.project.is_empty() && session.project != "Local session" {
+            project_set.insert(session.project.as_str());
+            let entry = project_recency
+                .entry(session.project.as_str())
+                .or_insert(session.updated_at);
+            if session.updated_at > *entry {
+                *entry = session.updated_at;
+            }
+        }
+        if let Some(tokens) = session.usage.tokens {
+            usage.total_tokens = Some(usage.total_tokens.map_or(tokens, |accum| accum.add(tokens)));
+            if usage.latest_tokens.is_none()
+                || session.usage.token_signal_at > usage.token_signal_at
+            {
+                usage.latest_tokens = Some(tokens);
+                usage.recent_tokens_only = session.usage.recent_tokens_only;
+                usage.token_signal_at = session.usage.token_signal_at;
+            }
         }
     }
+    usage.projects = project_set.len();
+    let mut ranked: Vec<_> = project_recency.into_iter().collect();
+    ranked.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
+    usage.top_projects = ranked
+        .into_iter()
+        .take(4)
+        .map(|(name, _)| name.to_string())
+        .collect();
     usage
+}
+
+fn merge_sessions(mut hook_sessions: Vec<AgentEvent>, local: Vec<LocalSession>) -> Vec<AgentEvent> {
+    for item in local {
+        if let Some(existing) = hook_sessions
+            .iter_mut()
+            .find(|s| s.agent == item.agent && s.session == item.session)
+        {
+            if existing.model.is_none() {
+                existing.model = item.model;
+            }
+            if existing.project == "Local session" && !item.project.is_empty() {
+                existing.project = item.project;
+            }
+            if existing.usage.tokens.is_none() {
+                existing.usage.tokens = item.usage.tokens;
+                existing.usage.recent_tokens_only = item.usage.recent_tokens_only;
+                existing.usage.token_signal_at = item.usage.token_signal_at;
+            }
+            existing.usage.tool_calls = existing.usage.tool_calls.max(item.usage.tool_calls);
+            existing.usage.model_calls = existing.usage.model_calls.max(item.usage.model_calls);
+            existing.requests = existing.requests.max(item.requests);
+        } else {
+            hook_sessions.push(AgentEvent {
+                agent: item.agent,
+                session: item.session,
+                project: item.project,
+                status: "idle".into(),
+                activity: "Recent local session".into(),
+                updated_at: item.updated_at,
+                requests: item.requests,
+                turn_started_at: None,
+                model: item.model,
+                usage: item.usage,
+                last_model_sample: None,
+            });
+        }
+    }
+    hook_sessions.sort_by_key(|event| std::cmp::Reverse(event.updated_at));
+    hook_sessions
+}
+
+fn summarize_projects(sessions: &[AgentEvent], now: u64) -> Vec<ProjectSummary> {
+    let mut by_key: std::collections::HashMap<String, ProjectSummary> =
+        std::collections::HashMap::new();
+    for session in sessions {
+        let name = if session.project.trim().is_empty() {
+            "Local session".to_string()
+        } else {
+            session.project.clone()
+        };
+        let key = name.to_ascii_lowercase();
+        let is_live = matches!(session.status.as_str(), "working" | "needsInput")
+            && now.saturating_sub(session.updated_at) < STALE_MS;
+        let entry = by_key.entry(key).or_insert_with(|| ProjectSummary {
+            name: name.clone(),
+            agents: Vec::new(),
+            sessions: 0,
+            requests: 0,
+            tool_calls: 0,
+            model: None,
+            tokens: None,
+            last_active_at: 0,
+            live: false,
+            latest_session: session.session.clone(),
+            latest_agent: session.agent.clone(),
+        });
+        entry.sessions += 1;
+        entry.requests = entry.requests.saturating_add(session.requests);
+        entry.tool_calls = entry.tool_calls.saturating_add(session.usage.tool_calls);
+        entry.live |= is_live;
+        if !entry.agents.contains(&session.agent) {
+            entry.agents.push(session.agent.clone());
+        }
+        if let Some(tokens) = session.usage.tokens {
+            entry.tokens = Some(entry.tokens.map_or(tokens, |acc| acc.add(tokens)));
+        }
+        if session.updated_at >= entry.last_active_at {
+            entry.last_active_at = session.updated_at;
+            entry.latest_session = session.session.clone();
+            entry.latest_agent = session.agent.clone();
+            if session.model.is_some() {
+                entry.model = session.model.clone();
+            }
+        } else if entry.model.is_none() && session.model.is_some() {
+            entry.model = session.model.clone();
+        }
+    }
+    let mut list: Vec<_> = by_key.into_values().collect();
+    list.sort_by_key(|p| {
+        (
+            std::cmp::Reverse(p.live),
+            std::cmp::Reverse(p.last_active_at),
+        )
+    });
+    list.truncate(20);
+    list
+}
+
+fn summarize_totals(sessions: &[AgentEvent], projects: &[ProjectSummary]) -> UsageTotals {
+    let mut totals = UsageTotals {
+        sessions: sessions.len(),
+        projects: projects.len(),
+        ..UsageTotals::default()
+    };
+    for session in sessions {
+        totals.requests = totals.requests.saturating_add(session.requests);
+        totals.tool_calls = totals.tool_calls.saturating_add(session.usage.tool_calls);
+        if let Some(tokens) = session.usage.tokens {
+            totals.tokens = Some(totals.tokens.map_or(tokens, |acc| acc.add(tokens)));
+        }
+    }
+    totals
 }
 
 fn sessions(folder: &Path, now: u64) -> Vec<AgentEvent> {
@@ -748,21 +980,78 @@ fn expire_record(path: &Path, now: u64) {
     }
 }
 
+fn binary_on_path(name: &str) -> bool {
+    let Some(paths) = std::env::var_os("PATH") else {
+        return false;
+    };
+    #[cfg(windows)]
+    let candidates = [
+        format!("{name}.exe"),
+        format!("{name}.cmd"),
+        format!("{name}.bat"),
+        name.to_string(),
+    ];
+    #[cfg(not(windows))]
+    let candidates = [name.to_string()];
+    std::env::split_paths(&paths).any(|dir| {
+        candidates
+            .iter()
+            .any(|candidate| dir.join(candidate).is_file())
+    })
+}
+
+fn detect_agent(agent: &str, config: &Path) -> bool {
+    if config.exists() {
+        return true;
+    }
+    let home = dirs::home_dir();
+    match agent {
+        "codex" => {
+            config.parent().is_some_and(Path::is_dir)
+                || binary_on_path("codex")
+                || (cfg!(target_os = "macos") && Path::new("/Applications/Codex.app").exists())
+        }
+        "claude" => config.parent().is_some_and(Path::is_dir) || binary_on_path("claude"),
+        "gemini" => binary_on_path("gemini"),
+        "antigravity" => {
+            config.parent().is_some_and(Path::is_dir)
+                || home
+                    .as_ref()
+                    .is_some_and(|h| h.join(".gemini/antigravity").is_dir())
+                || binary_on_path("agy")
+                || (cfg!(target_os = "macos")
+                    && Path::new("/Applications/Antigravity.app").exists())
+        }
+        "cursor" => {
+            config.parent().is_some_and(Path::is_dir)
+                || binary_on_path("cursor")
+                || (cfg!(target_os = "macos") && Path::new("/Applications/Cursor.app").exists())
+        }
+        _ => false,
+    }
+}
+
 fn connections() -> Vec<Connection> {
     let mut connections = Vec::new();
     for agent in AGENTS {
-        let result = config_path(agent)
+        let path_result = config_path(agent);
+        let detected = path_result
+            .as_ref()
+            .is_ok_and(|path| detect_agent(agent, path));
+        let result = path_result
             .and_then(|path| read_config(&path))
             .and_then(|(_, value)| Ok(installed(&value, agent, &hook_command(agent)?)));
         connections.push(match result {
             Ok(installed) => Connection {
                 agent: agent.into(),
                 installed,
+                detected: detected || installed,
                 error: None,
             },
             Err(error) => Connection {
                 agent: agent.into(),
                 installed: false,
+                detected,
                 error: Some(error),
             },
         });
@@ -775,50 +1064,59 @@ pub fn agent_connections(
     window: WebviewWindow,
     state: tauri::State<'_, AgentSetup>,
 ) -> Result<Vec<Connection>, String> {
-    crate::settings::require_settings(&window)?;
-    let _guard = state.0.lock().map_err(|e| e.to_string())?;
+    crate::settings::require_trusted(&window)?;
+    let _guard = state.setup.lock().map_err(|e| e.to_string())?;
     Ok(connections())
 }
 
 #[tauri::command]
-pub fn agent_snapshot(
-    window: WebviewWindow,
-    state: tauri::State<'_, AgentSetup>,
-) -> Result<Snapshot, String> {
+pub async fn agent_snapshot(window: WebviewWindow) -> Result<Snapshot, String> {
     crate::panel::require_panel(&window)?;
-    let _guard = state.0.lock().map_err(|e| e.to_string())?;
-    let connections = connections();
-    let connected: Vec<_> = connections
-        .iter()
-        .filter(|connection| connection.installed)
-        .map(|connection| connection.agent.as_str())
-        .collect();
-    let now = now_ms();
-    let folder = data_dir()?;
-    let token_usage_enabled = agent_usage::is_enabled(&folder);
-    let mut sessions = connected_sessions(&folder, now, &connected);
-    if !token_usage_enabled {
-        for event in sessions
-            .iter_mut()
-            .filter(|event| matches!(event.agent.as_str(), "codex" | "claude"))
-        {
-            event.usage.tokens = None;
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = window.state::<AgentSetup>();
+        let _guard = state.setup.lock().map_err(|e| e.to_string())?;
+        let connections = connections();
+        let connected: Vec<_> = connections
+            .iter()
+            .filter(|connection| connection.installed)
+            .map(|connection| connection.agent.as_str())
+            .collect();
+        let now = now_ms();
+        let folder = data_dir()?;
+        let token_usage_enabled = agent_usage::is_enabled(&folder);
+        let mut hook_sessions = connected_sessions(&folder, now, &connected);
+        if !token_usage_enabled {
+            for event in hook_sessions
+                .iter_mut()
+                .filter(|event| matches!(event.agent.as_str(), "codex" | "claude"))
+            {
+                event.usage.tokens = None;
+            }
         }
-    }
-    let usage = connected
-        .iter()
-        .map(|agent| summarize_usage(agent, &sessions))
-        .collect();
-    let handoffs = recent_handoffs(&sessions, now);
-    let (sessions, cue) = current_work(sessions, now);
-    Ok(Snapshot {
-        connections,
-        sessions,
-        cue,
-        handoffs,
-        usage,
-        token_usage_enabled,
+        let local = state.discover_local(&connected, now, token_usage_enabled);
+        let handoffs = recent_handoffs(&hook_sessions, now);
+        let merged = merge_sessions(hook_sessions, local.sessions);
+        let projects = summarize_projects(&merged, now);
+        let totals = summarize_totals(&merged, &projects);
+        let usage = connected
+            .iter()
+            .map(|agent| summarize_usage(agent, &merged))
+            .collect();
+        let (sessions, cue) = current_work(merged, now);
+        Ok(Snapshot {
+            connections,
+            sessions,
+            cue,
+            handoffs,
+            usage,
+            projects,
+            rate_limits: local.rate_limits,
+            totals,
+            token_usage_enabled,
+        })
     })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn is_handoff(event: &AgentEvent, now: u64) -> bool {
@@ -853,13 +1151,29 @@ pub fn agent_handoff(
     }
     let (_, settings) = read_config(&config_path(&agent)?)?;
     if !installed(&settings, &agent, &hook_command(&agent)?) {
-        return Err("Connect the agent in Settings first.".into());
+        return Err("Allow this agent first.".into());
     }
-    let raw = bounded_read(&data_dir()?.join(format!("{agent}-{session}.json")))
-        .map_err(|_| "This handoff has expired.")?;
-    let record: AgentEvent = serde_json::from_slice(&raw).map_err(|_| "Invalid agent signal")?;
-    if record.agent != agent || record.session != session || !is_handoff(&record, now_ms()) {
-        return Err("This handoff has changed. Check the agent again.".into());
+    // Validate against either a live hook event file or the cached local session list.
+    let hook_ok = bounded_read(&data_dir()?.join(format!("{agent}-{session}.json")))
+        .ok()
+        .and_then(|raw| serde_json::from_slice::<AgentEvent>(&raw).ok())
+        .is_some_and(|record| record.agent == agent && record.session == session);
+    let local_ok = window
+        .state::<AgentSetup>()
+        .local_cache
+        .lock()
+        .ok()
+        .and_then(|slot| {
+            slot.as_ref().map(|c| {
+                c.data
+                    .sessions
+                    .iter()
+                    .any(|s| s.agent == agent && s.session == session)
+            })
+        })
+        .unwrap_or(false);
+    if !hook_ok && !local_ok {
+        return Err("This session is no longer recent. Refresh and try again.".into());
     }
     if agent == "codex" && open_codex_session(&session) {
         return Ok("opened");
@@ -912,7 +1226,7 @@ fn current_work(mut sessions: Vec<AgentEvent>, now: u64) -> (Vec<AgentEvent>, Op
 
 #[tauri::command]
 pub fn agent_token_usage(window: WebviewWindow) -> Result<bool, String> {
-    crate::settings::require_settings(&window)?;
+    crate::settings::require_trusted(&window)?;
     Ok(agent_usage::is_enabled(&data_dir()?))
 }
 
@@ -922,8 +1236,8 @@ pub fn set_agent_token_usage(
     state: tauri::State<'_, AgentSetup>,
     enabled: bool,
 ) -> Result<bool, String> {
-    crate::settings::require_settings(&window)?;
-    let _guard = state.0.lock().map_err(|error| error.to_string())?;
+    crate::settings::require_trusted(&window)?;
+    let _guard = state.setup.lock().map_err(|error| error.to_string())?;
     let path = data_dir()?.join(OPT_IN_FILE);
     if enabled {
         crate::clipboard::private_write(&path, b"enabled")?;
@@ -932,6 +1246,8 @@ pub fn set_agent_token_usage(
     {
         return Err(error.to_string());
     }
+    state.invalidate_cache();
+    let _ = window.app_handle().emit("integrations-changed", ());
     Ok(enabled)
 }
 
@@ -942,10 +1258,68 @@ pub fn agent_connect(
     agent: String,
     connect: bool,
 ) -> Result<(), String> {
-    crate::settings::require_settings(&window)?;
-    let _guard = state.0.lock().map_err(|e| e.to_string())?;
+    crate::settings::require_trusted(&window)?;
+    let _guard = state.setup.lock().map_err(|e| e.to_string())?;
     let path = config_path(&agent)?;
-    update_config(&path, &agent, &hook_command(&agent)?, connect)
+    update_config(&path, &agent, &hook_command(&agent)?, connect)?;
+    if connect && matches!(agent.as_str(), "codex" | "claude") {
+        let token_flag = data_dir()?.join(OPT_IN_FILE);
+        if !token_flag.exists() {
+            let _ = crate::clipboard::private_write(&token_flag, b"enabled");
+        }
+    }
+    state.invalidate_cache();
+    let _ = window.app_handle().emit("integrations-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn agent_connect_all(
+    window: WebviewWindow,
+    state: tauri::State<'_, AgentSetup>,
+    agents: Option<Vec<String>>,
+) -> Result<BatchConnectResult, String> {
+    crate::settings::require_trusted(&window)?;
+    let _guard = state.setup.lock().map_err(|e| e.to_string())?;
+    let targets: Vec<String> = match agents {
+        Some(list) => list
+            .into_iter()
+            .filter(|a| AGENTS.contains(&a.as_str()))
+            .collect(),
+        None => connections()
+            .into_iter()
+            .filter(|c| c.detected && !c.installed && c.error.is_none())
+            .map(|c| c.agent)
+            .collect(),
+    };
+    let mut result = BatchConnectResult {
+        connected: Vec::new(),
+        failed: Vec::new(),
+    };
+    for agent in targets {
+        let outcome = config_path(&agent)
+            .and_then(|path| update_config(&path, &agent, &hook_command(&agent)?, true));
+        match outcome {
+            Ok(()) => result.connected.push(agent),
+            Err(error) => result.failed.push(ConnectFailure { agent, error }),
+        }
+    }
+    if result
+        .connected
+        .iter()
+        .any(|a| matches!(a.as_str(), "codex" | "claude"))
+        && let Ok(dir) = data_dir()
+    {
+        let token_flag = dir.join(OPT_IN_FILE);
+        if !token_flag.exists() {
+            let _ = crate::clipboard::private_write(&token_flag, b"enabled");
+        }
+    }
+    if !result.connected.is_empty() {
+        state.invalidate_cache();
+        let _ = window.app_handle().emit("integrations-changed", ());
+    }
+    Ok(result)
 }
 
 fn update_config(path: &Path, agent: &str, command: &str, connect: bool) -> Result<(), String> {
@@ -1396,6 +1770,25 @@ mod tests {
             .map(|file| file.file_name())
             .collect();
         assert_eq!(files, vec![std::ffi::OsString::from(".events.lock")]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn detects_provider_when_config_file_or_folder_exists() {
+        let dir = std::env::temp_dir().join(format!("buddy-detect-agent-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let missing = dir.join("missing/settings.json");
+        assert!(!detect_agent("unknown", &missing));
+
+        let claude_dir = dir.join(".claude");
+        fs::create_dir_all(&claude_dir).unwrap();
+        assert!(detect_agent("claude", &claude_dir.join("settings.json")));
+
+        let gemini_file = dir.join(".gemini/settings.json");
+        fs::create_dir_all(gemini_file.parent().unwrap()).unwrap();
+        fs::write(&gemini_file, b"{}").unwrap();
+        assert!(detect_agent("gemini", &gemini_file));
+
         fs::remove_dir_all(dir).unwrap();
     }
 }

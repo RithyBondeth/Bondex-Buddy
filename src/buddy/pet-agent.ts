@@ -3,9 +3,34 @@ import { agentMascot } from './mascots';
 import {
   agentNames,
   statusLabels,
+  type AgentKind,
   type AgentSession,
   type AgentSnapshot,
 } from './model';
+
+export interface AgentBadgeGroup {
+  agent: AgentKind;
+  count: number;
+  sessions: AgentSession[];
+}
+
+export function groupWorkingAgents(working: AgentSession[]): AgentBadgeGroup[] {
+  const byAgent = new Map<AgentKind, AgentSession[]>();
+  const sorted = [...working].sort(
+    (a, b) =>
+      a.agent.localeCompare(b.agent) || a.session.localeCompare(b.session),
+  );
+  for (const session of sorted) {
+    const list = byAgent.get(session.agent);
+    if (list) list.push(session);
+    else byAgent.set(session.agent, [session]);
+  }
+  return [...byAgent.entries()].map(([agent, sessions]) => ({
+    agent,
+    count: sessions.length,
+    sessions,
+  }));
+}
 
 export function createPetAgentThought() {
   const label = element('div', 'pet-agent');
@@ -55,20 +80,39 @@ export function createPetAgentThought() {
           ? agentStatus(cue)
           : '';
 
-    // Keep the two portraits in place when one session reports a new tool event.
-    const featured = working
+    // Group active sessions by provider so duplicate icons collapse into a single icon with a count badge.
+    const groups = groupWorkingAgents(working);
+    const visibleGroups = groups.slice(0, 3);
+    const overflowSessions = groups
+      .slice(visibleGroups.length)
+      .reduce((total, group) => total + group.count, 0);
+    const nextPortraits = `${visibleGroups.map((g) => `${g.agent}:${g.count}`).join('|')}+${overflowSessions}`;
+    if (portraitKey !== nextPortraits) {
+      const nodes: HTMLElement[] = visibleGroups.map((group) => {
+        const slot = element('span', 'pet-agent-slot');
+        slot.dataset.provider = group.agent;
+        slot.append(agentMascot(group.agent));
+        if (group.count > 1) {
+          slot.append(element('span', 'pet-agent-count', String(group.count)));
+        }
+        return slot;
+      });
+      if (overflowSessions > 0) {
+        nodes.push(
+          element('span', 'pet-agent-overflow', `+${overflowSessions}`),
+        );
+      }
+      portraits.dataset.slots = String(visibleGroups.length);
+      portraits.replaceChildren(...nodes);
+      portraitKey = nextPortraits;
+    }
+
+    const featured = [...working]
       .sort(
         (a, b) =>
           a.agent.localeCompare(b.agent) || a.session.localeCompare(b.session),
       )
       .slice(0, 2);
-    const nextPortraits = featured.map(({ agent }) => agent).join(':');
-    if (portraitKey !== nextPortraits) {
-      portraits.replaceChildren(
-        ...featured.map(({ agent }) => agentMascot(agent)),
-      );
-      portraitKey = nextPortraits;
-    }
     const nextDetails = JSON.stringify([
       working.length,
       featured.map(({ agent, project, activity }) => [
@@ -102,7 +146,14 @@ export function createPetAgentThought() {
       details.replaceChildren(...rows);
       detailsKey = nextDetails;
     }
-    const announcement = `${working.length} agents working. ${featured.map((session) => `${agentNames[session.agent]} in ${session.project}`).join(', ')}`;
+    const summary = groups
+      .map((group) =>
+        group.count > 1
+          ? `${group.count} ${agentNames[group.agent]} sessions`
+          : `${agentNames[group.agent]} in ${group.sessions[0].project}`,
+      )
+      .join(', ');
+    const announcement = `${working.length} agents working. ${summary}`;
     return handoff
       ? `${agentStatus(handoff)} in ${handoff.project}. ${announcement}`
       : announcement;

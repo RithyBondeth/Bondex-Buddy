@@ -197,6 +197,46 @@
 #settings .agent-connection .connect-button {
   min-width: 78px;
 }
+#settings .connect-button.is-connected {
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--ink);
+}
+#settings .connect-button.is-connected:hover {
+  border-color: #d6746a;
+  background: #3a1c1c;
+  color: #ffd1cb;
+}
+.agents-allow-all-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.agents-allow-all-row small {
+  color: var(--ink);
+  font-size: 12px;
+}
+.agent-title-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.detected-pill {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #173428;
+  border: 1px solid #6fd3a7;
+  color: #9bf2c7;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .settings-pane {

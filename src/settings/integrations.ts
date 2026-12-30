@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { connectAgent } from '../buddy/api';
+import { listen } from '@tauri-apps/api/event';
+import { connectAgent, connectAllAgents } from '../buddy/api';
 import { button, element, errorMessage, type Announce } from '../buddy/dom';
 import {
   agentNames,
@@ -54,15 +55,21 @@ export function integrationSettings(announce: Announce) {
   );
 
   const agents = settingsGroup('AI agents');
+  const allowAllRow = element('div', 'agents-allow-all-row');
+  allowAllRow.hidden = true;
+  const allowAllLabel = element('small', '', '');
+  const allowAllBtn = button('Allow all detected', 'connect-button');
+  allowAllRow.append(allowAllLabel, allowAllBtn);
   const connections = element('div', 'agent-connections');
   const guidance = element(
     'p',
     'settings-note',
-    'Connect adds local activity hooks and saves a backup. Restart the agent afterward. In Codex, review the hooks in Settings → Hooks.',
+    'Click Allow to add local activity hooks with automatic backups. Restart the agent afterward. In Codex, review hooks in Settings → Hooks.',
   );
   const tokenUsage = settingSwitch();
   tokenUsage.disabled = true;
   agents.append(
+    allowAllRow,
     connections,
     guidance,
     settingRow(
@@ -75,6 +82,7 @@ export function integrationSettings(announce: Announce) {
   let clipboardBusy = false;
   let agentBusy = false;
   let tokenUsageBusy = false;
+  let stopped = false;
 
   function renderCapture(state: CaptureStatus) {
     capture.checked = state.enabled;
@@ -92,31 +100,52 @@ export function integrationSettings(announce: Announce) {
     const activeAgent = connections.contains(focused)
       ? focused?.dataset.agent
       : undefined;
+    const pendingDetected = items.filter(
+      (entry) => entry.detected && !entry.installed && !entry.error,
+    );
+    allowAllRow.hidden = pendingDetected.length === 0;
+    allowAllBtn.disabled = !native || agentBusy;
+    allowAllLabel.textContent =
+      pendingDetected.length === 1
+        ? `Detected ${agentNames[pendingDetected[0].agent]} on this computer.`
+        : `Detected ${pendingDetected.length} coding agents ready to connect.`;
+    allowAllBtn.textContent =
+      pendingDetected.length > 1
+        ? `Allow all (${pendingDetected.length})`
+        : 'Allow detected';
+
     connections.replaceChildren(
       ...items.map((entry) => {
         const row = element('div', 'agent-connection');
         const detail = element('div', 'setting-description');
+        const titleRow = element('span', 'agent-title-line');
+        titleRow.append(element('span', '', agentNames[entry.agent]));
+        if (entry.detected && !entry.installed) {
+          titleRow.append(element('em', 'detected-pill', 'Detected'));
+        }
         detail.append(
-          element('span', '', agentNames[entry.agent]),
+          titleRow,
           element(
             'small',
             '',
             entry.error
               ? 'Setup needs attention'
               : entry.installed
-                ? 'Hooks installed'
-                : 'Not connected',
+                ? 'Allowed · Hooks installed'
+                : entry.detected
+                  ? 'Found on this device · Ready'
+                  : 'Not detected',
           ),
         );
         const control = button(
-          entry.installed ? 'Disconnect' : 'Connect',
-          'connect-button',
+          entry.installed ? 'Disconnect' : 'Allow',
+          `connect-button ${entry.installed ? 'is-connected' : ''}`,
         );
         control.dataset.agent = entry.agent;
         control.disabled = !native || agentBusy;
         control.setAttribute(
           'aria-label',
-          `${entry.installed ? 'Disconnect' : 'Connect'} ${agentNames[entry.agent]}`,
+          `${entry.installed ? 'Disconnect' : 'Allow'} ${agentNames[entry.agent]}`,
         );
         control.addEventListener('click', async () => {
           if (agentBusy) return;
@@ -124,10 +153,11 @@ export function integrationSettings(announce: Announce) {
           connections
             .querySelectorAll('button')
             .forEach((item) => (item.disabled = true));
+          allowAllBtn.disabled = true;
           try {
             await connectAgent(entry.agent, !entry.installed);
             announce(
-              `${agentNames[entry.agent]} ${entry.installed ? 'disconnected' : 'connected'}. Restart it to apply the change.`,
+              `${agentNames[entry.agent]} ${entry.installed ? 'disconnected' : 'allowed'}. Restart it to apply the change.`,
             );
           } catch (error) {
             announce(errorMessage(error), true);
@@ -159,6 +189,30 @@ export function integrationSettings(announce: Announce) {
         .querySelector<HTMLButtonElement>(`[data-agent="${activeAgent}"]`)
         ?.focus();
   }
+
+  allowAllBtn.addEventListener('click', async () => {
+    if (!native || agentBusy) return;
+    agentBusy = true;
+    allowAllBtn.disabled = true;
+    connections
+      .querySelectorAll('button')
+      .forEach((item) => (item.disabled = true));
+    try {
+      const res = await connectAllAgents();
+      if (res.connected.length)
+        announce(
+          `Allowed ${res.connected.map((a) => agentNames[a]).join(', ')}. Restart agents to apply.`,
+        );
+      else if (res.failed.length) announce(res.failed[0].error, true);
+    } catch (error) {
+      announce(errorMessage(error), true);
+    } finally {
+      agentBusy = false;
+      await refreshAgents().catch((error: unknown) =>
+        announce(errorMessage(error), true),
+      );
+    }
+  });
 
   async function refreshClipboard() {
     if (!native || clipboardBusy) return;
@@ -247,16 +301,32 @@ export function integrationSettings(announce: Announce) {
     () => void updateClipboardOptions(),
   );
 
-  if (!native) renderConnections(disconnectedAgents);
+  let unlisten: (() => void) | undefined;
+  if (native) {
+    void listen('integrations-changed', () => {
+      if (!stopped) void refreshAll().catch(() => {});
+    }).then((stop) => {
+      if (stopped) stop();
+      else unlisten = stop;
+    });
+  } else {
+    renderConnections(disconnectedAgents);
+  }
+
+  async function refreshAll() {
+    await Promise.all([
+      refreshClipboard(),
+      refreshAgents(),
+      refreshTokenUsage(),
+    ]);
+  }
 
   return {
     section,
-    async refresh() {
-      await Promise.all([
-        refreshClipboard(),
-        refreshAgents(),
-        refreshTokenUsage(),
-      ]);
+    refresh: refreshAll,
+    dispose() {
+      stopped = true;
+      unlisten?.();
     },
   };
 }

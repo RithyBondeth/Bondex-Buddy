@@ -16,17 +16,24 @@ pub const OPT_IN_FILE: &str = ".session-token-usage";
 pub struct Tokens {
     pub input: Option<u64>,
     pub output: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached: Option<u64>,
     pub total: u64,
 }
 
 impl Tokens {
     pub fn add(self, other: Self) -> Self {
         fn optional_add(a: Option<u64>, b: Option<u64>) -> Option<u64> {
-            Some(a?.saturating_add(b?))
+            match (a, b) {
+                (Some(x), Some(y)) => Some(x.saturating_add(y)),
+                (Some(x), None) | (None, Some(x)) => Some(x),
+                (None, None) => None,
+            }
         }
         Self {
             input: optional_add(self.input, other.input),
             output: optional_add(self.output, other.output),
+            cached: optional_add(self.cached, other.cached),
             total: self.total.saturating_add(other.total),
         }
     }
@@ -35,6 +42,7 @@ impl Tokens {
         Self {
             input: self.input.max(other.input),
             output: self.output.max(other.output),
+            cached: self.cached.max(other.cached),
             total: self.total.max(other.total),
         }
     }
@@ -47,6 +55,9 @@ impl Tokens {
             output: self
                 .output
                 .map(|a| a.saturating_sub(previous.output.unwrap_or(0))),
+            cached: self
+                .cached
+                .map(|a| a.saturating_sub(previous.cached.unwrap_or(0))),
             total: self.total.saturating_sub(previous.total),
         }
     }
@@ -74,6 +85,7 @@ pub fn gemini_tokens(value: &Value) -> Option<Tokens> {
     Some(Tokens {
         input: usage["promptTokenCount"].as_u64(),
         output: usage["candidatesTokenCount"].as_u64(),
+        cached: usage["cachedContentTokenCount"].as_u64(),
         total: usage["totalTokenCount"].as_u64()?,
     })
 }
@@ -124,6 +136,7 @@ pub fn log_tokens(agent: &str, root: &Path, path: &Path, session: &str) -> Optio
             Some(Tokens {
                 input: counts["input_tokens"].as_u64(),
                 output: counts["output_tokens"].as_u64(),
+                cached: counts["cached_input_tokens"].as_u64(),
                 total: counts["total_tokens"].as_u64()?,
             })
         })?;
@@ -152,13 +165,14 @@ pub fn log_tokens(agent: &str, root: &Path, path: &Path, session: &str) -> Optio
         ) else {
             continue;
         };
-        let input = input
-            .saturating_add(usage["cache_creation_input_tokens"].as_u64().unwrap_or(0))
-            .saturating_add(usage["cache_read_input_tokens"].as_u64().unwrap_or(0));
+        let cache_read = usage["cache_read_input_tokens"].as_u64().unwrap_or(0);
+        let cache_write = usage["cache_creation_input_tokens"].as_u64().unwrap_or(0);
+        let total_input = input.saturating_add(cache_write).saturating_add(cache_read);
         let tokens = Tokens {
-            input: Some(input),
+            input: Some(total_input),
             output: Some(output),
-            total: input.saturating_add(output),
+            cached: (cache_read > 0).then_some(cache_read),
+            total: total_input.saturating_add(output),
         };
         let existing = messages.entry(id.to_owned()).or_insert(tokens);
         if existing.total <= tokens.total {

@@ -82,6 +82,7 @@ export type AgentStatus =
 export interface AgentTokens {
   input: number | null;
   output: number | null;
+  cached?: number | null;
   total: number;
 }
 
@@ -96,9 +97,50 @@ interface AgentActivity {
 export interface AgentUsage extends AgentActivity {
   agent: AgentKind;
   sessions: number;
+  projects: number;
   requests: number;
   latestTokens: AgentTokens | null;
+  totalTokens: AgentTokens | null;
+  primaryModel: string | null;
+  lastActiveAt: number | null;
+  topProjects: string[];
   tokenSignalAt: number | null;
+}
+
+export interface AgentProject {
+  name: string;
+  agents: AgentKind[];
+  sessions: number;
+  requests: number;
+  toolCalls: number;
+  model: string | null;
+  tokens: AgentTokens | null;
+  lastActiveAt: number;
+  live: boolean;
+  latestSession: string;
+  latestAgent: AgentKind;
+}
+
+export interface RateLimitWindow {
+  usedPercent: number;
+  windowMinutes: number | null;
+  resetsAtMs: number | null;
+}
+
+export interface AgentRateLimits {
+  agent: AgentKind;
+  plan: string | null;
+  primary: RateLimitWindow | null;
+  secondary: RateLimitWindow | null;
+  updatedAt: number;
+}
+
+export interface AgentTotals {
+  sessions: number;
+  projects: number;
+  requests: number;
+  toolCalls: number;
+  tokens: AgentTokens | null;
 }
 
 export interface AgentSession {
@@ -114,22 +156,33 @@ export interface AgentSession {
   usage: AgentActivity & { tokens: AgentTokens | null };
 }
 
+export interface AgentConnection {
+  agent: AgentKind;
+  installed: boolean;
+  detected: boolean;
+  error: string | null;
+}
+
 export interface AgentSnapshot {
-  connections: {
-    agent: AgentKind;
-    installed: boolean;
-    error: string | null;
-  }[];
+  connections: AgentConnection[];
   sessions: AgentSession[];
   cue: AgentSession | null;
   handoffs: AgentSession[];
   usage: AgentUsage[];
+  projects: AgentProject[];
+  rateLimits: AgentRateLimits[];
+  totals: AgentTotals;
   tokenUsageEnabled: boolean;
 }
 
-export const disconnectedAgents = (Object.keys(agentNames) as AgentKind[]).map(
-  (agent) => ({ agent, installed: false, error: null }),
-);
+export const disconnectedAgents: AgentConnection[] = (
+  Object.keys(agentNames) as AgentKind[]
+).map((agent) => ({
+  agent,
+  installed: false,
+  detected: agent === 'codex' || agent === 'claude' || agent === 'antigravity',
+  error: null,
+}));
 
 export const statusLabels: Record<AgentStatus, string> = {
   working: 'Working',
@@ -161,5 +214,14 @@ export function relativeTime(timestamp: number, now = Date.now()): string {
   const seconds = Math.max(0, Math.floor((now - timestamp) / 1000));
   if (seconds < 60) return 'Just now';
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  return `${Math.floor(seconds / 3600)}h ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+}
+
+export function formatTokensCompact(count: number): string {
+  if (count >= 1_000_000)
+    return `${(count / 1_000_000).toFixed(count >= 10_000_000 ? 1 : 2)}M`;
+  if (count >= 1_000)
+    return `${(count / 1_000).toFixed(count >= 100_000 ? 0 : 1)}K`;
+  return String(count);
 }

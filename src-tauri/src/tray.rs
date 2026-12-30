@@ -8,6 +8,7 @@ use crate::shell;
 
 pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let setup = MenuItem::with_id(app, "setup", "Quick Allow…", true, None::<&str>)?;
     let preferences_separator = PredefinedMenuItem::separator(app)?;
     let focus = MenuItem::with_id(app, "focus", "Focus timer…", true, None::<&str>)?;
     let clipboard = MenuItem::with_id(app, "clipboard", "Open clipboard…", true, None::<&str>)?;
@@ -26,6 +27,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         app,
         &[
             &settings,
+            &setup,
             &preferences_separator,
             &focus,
             &clipboard,
@@ -64,7 +66,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, event| {
             if matches!(
                 event.id.as_ref(),
-                "focus" | "clipboard" | "files" | "notes" | "agents" | "system"
+                "setup" | "focus" | "clipboard" | "files" | "notes" | "agents" | "system"
             ) {
                 crate::panel::request_open(app, event.id.as_ref());
                 return;

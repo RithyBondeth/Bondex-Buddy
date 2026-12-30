@@ -153,9 +153,12 @@ canvas {
 }
 
 .pet-agent {
+  --pill-base: var(--pocket-base, #17202d);
+  --pill-accent: var(--pocket-color, #95e7d9);
+  --pill-trim: var(--pocket-trim, #488fc5);
   position: absolute;
   right: 110px;
-  bottom: 76px;
+  bottom: 78px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -163,11 +166,17 @@ canvas {
   max-width: 178px;
   box-sizing: border-box;
   padding: 4px 8px 4px 5px;
-  border: 1px solid #424653;
-  border-radius: 8px;
-  background: linear-gradient(115deg, #1b202b, #101014);
-  box-shadow: 0 4px 14px #0005;
-  color: #d5ddff;
+  border: 1px solid color-mix(in srgb, var(--pill-trim) 62%, var(--pill-base));
+  border-radius: 9px;
+  background: linear-gradient(
+    155deg,
+    var(--pill-base),
+    color-mix(in srgb, var(--pill-base) 72%, black)
+  );
+  box-shadow:
+    0 6px 16px #07060a99,
+    inset 0 1px 0 #ffffff22;
+  color: color-mix(in srgb, var(--pill-accent) 42%, white);
   transform: translate(50%, 4px) scale(0.97);
   transform-origin: bottom center;
   opacity: 0;
@@ -178,15 +187,11 @@ canvas {
     transform 320ms var(--ease-out),
     visibility 0s 320ms;
 }
-.pet-agent[data-provider='claude'] {
-  border-color: #574039;
-  background: linear-gradient(115deg, #2c201b, #151112);
-  color: #ffceac;
-}
 .pet-agent .agent-mascot {
   flex: none;
   width: 20px;
   height: 20px;
+  image-rendering: pixelated;
 }
 .pet-agent-copy {
   display: grid;
@@ -205,11 +210,16 @@ canvas {
 }
 .pet-agent-pair {
   /* Keep this hit area in sync with hovers_agent_pair() in Rust. */
+  --pill-base: var(--pocket-base, #17202d);
+  --pill-accent: var(--pocket-color, #95e7d9);
+  --pill-trim: var(--pocket-trim, #488fc5);
   position: absolute;
-  right: 81px;
+  right: 110px;
   bottom: 76px;
-  width: 58px;
-  height: 30px;
+  transform: translateX(50%);
+  width: max-content;
+  min-width: 42px;
+  height: 32px;
   z-index: 2;
   pointer-events: none;
 }
@@ -225,43 +235,98 @@ canvas {
 .has-agent-handoff .pet-agent-portraits::after {
   content: '';
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 4px;
+  left: 4px;
   width: 4px;
   height: 4px;
   border-radius: 1px;
-  background: var(--peach);
+  background: var(--pill-accent);
 }
 .pet-agent-portraits {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
   box-sizing: border-box;
   height: 100%;
-  border: 1px solid #45413f;
-  border-radius: 8px;
-  background: linear-gradient(115deg, #2a201d, #191d27);
-  box-shadow: 0 4px 14px #0005;
+  padding: 0 11px 0 9px;
+  border: 1px solid color-mix(in srgb, var(--pill-trim) 62%, var(--pill-base));
+  border-radius: 10px;
+  background: linear-gradient(
+    155deg,
+    var(--pill-base),
+    color-mix(in srgb, var(--pill-base) 72%, black)
+  );
+  box-shadow:
+    0 6px 16px #07060a99,
+    inset 0 1px 0 #ffffff22;
   animation: pane-enter 280ms var(--ease-out) both;
+}
+.pet-agent-portraits[data-slots='1'] {
+  padding: 0 12px 0 9px;
+}
+.pet-agent-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
 }
 .pet-agent-portraits .agent-mascot {
   width: 20px;
   height: 20px;
+  image-rendering: pixelated;
+}
+.pet-agent-count {
+  position: absolute;
+  top: -4px;
+  right: -7px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1.5px solid var(--pill-base);
+  background: var(--pill-accent);
+  color: #10151c;
+  font-size: 9px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow: 0 1px 4px #00000080;
+}
+.pet-agent-overflow {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--pill-accent) 45%, white);
+  line-height: 1;
 }
 .pet-agent-details {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 5px);
   left: 50%;
   box-sizing: border-box;
   width: 178px;
-  max-height: 84px;
+  max-height: 86px;
   overflow: hidden;
   padding: 7px 8px;
-  border: 1px solid #494441;
-  border-radius: 8px;
-  background: #151413;
-  box-shadow: 0 8px 20px #0007;
+  border: 1px solid color-mix(in srgb, var(--pill-trim) 62%, var(--pill-base));
+  border-radius: 9px;
+  background: linear-gradient(
+    155deg,
+    var(--pill-base),
+    color-mix(in srgb, var(--pill-base) 76%, black)
+  );
+  box-shadow:
+    0 8px 20px #0007,
+    inset 0 1px 0 #ffffff1c;
   color: var(--muted);
   font-size: 10px;
   line-height: 1.25;
@@ -273,6 +338,14 @@ canvas {
     opacity 180ms var(--ease-out),
     visibility 0s 240ms;
 }
+.pet-agent-details::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 6px;
+}
 .pet-agent-detail + .pet-agent-detail {
   margin-top: 5px;
 }
@@ -283,7 +356,7 @@ canvas {
   white-space: nowrap;
 }
 .pet-agent-detail strong {
-  color: #cad6ff;
+  color: color-mix(in srgb, var(--pill-accent) 45%, white);
 }
 .pet-agent-detail[data-provider='claude'] strong {
   color: #ffceac;

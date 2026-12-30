@@ -80,8 +80,8 @@ fn hits_pocket(x: f64, y: f64, width: f64, height: f64, open: bool) -> bool {
 
 fn hovers_agent_pair(x: f64, y: f64, revealed: bool) -> bool {
     // Match the collapsed pair and its detail area in base.css. This is hover-only.
-    ((81.0..139.0).contains(&x) && (94.0..124.0).contains(&y))
-        || (revealed && (21.0..199.0).contains(&x) && (10.0..94.0).contains(&y))
+    ((72.0..148.0).contains(&x) && (92.0..124.0).contains(&y))
+        || (revealed && (21.0..199.0).contains(&x) && (4.0..92.0).contains(&y))
 }
 
 /// Convert desktop physical coordinates into the fixed-resolution Canvas mask.
@@ -449,7 +449,7 @@ mod tests {
     #[test]
     fn agent_pair_reveals_details_only_from_its_portraits() {
         assert!(hovers_agent_pair(110.0, 110.0, false));
-        assert!(!hovers_agent_pair(145.0, 110.0, false));
+        assert!(!hovers_agent_pair(152.0, 110.0, false));
         assert!(!hovers_agent_pair(100.0, 60.0, false));
         assert!(hovers_agent_pair(100.0, 60.0, true));
         assert!(!hovers_agent_pair(10.0, 60.0, true));

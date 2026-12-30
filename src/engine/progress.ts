@@ -51,6 +51,7 @@ export interface Progress {
   pocketSize: PocketSizeMode;
   keepAwakeFocus: boolean;
   tools: ToolVisibility;
+  setupDone: boolean;
 }
 export const freshProgress = (): Progress => ({
   version: 3,
@@ -69,6 +70,7 @@ export const freshProgress = (): Progress => ({
   pocketSize: 'compact',
   keepAwakeFocus: false,
   tools: { ...DEFAULT_TOOLS },
+  setupDone: false,
 });
 export const unlockAt: Record<Decor, number> = {
   none: 0,
@@ -210,6 +212,7 @@ export function decodeProgress(raw: string | null): Progress {
     keepAwakeFocus:
       typeof p.keepAwakeFocus === 'boolean' ? p.keepAwakeFocus : false,
     tools: decodeTools(p.tools),
+    setupDone: typeof p.setupDone === 'boolean' ? p.setupDone : false,
   };
   if (!canEquip(result, result.decor)) result.decor = 'none';
   if (!canWear(result, result.outfit)) result.outfit = 'none';

@@ -108,6 +108,7 @@ select(0);
 window.addEventListener('focus', refresh);
 const dispose = () => {
   habitat.dispose();
+  integrations.dispose();
   window.removeEventListener('focus', refresh);
 };
 window.addEventListener('beforeunload', dispose, { once: true });

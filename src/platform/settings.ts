@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import type { Progress } from '../engine/progress';
 
 export interface HabitatSettings {
-  progress: Omit<Progress, 'tasks' | 'activeFocus' | 'focusDay'>;
+  progress: Omit<Progress, 'tasks' | 'activeFocus' | 'focusDay' | 'setupDone'>;
   saveProblem: boolean;
   sound: boolean;
   error: string | null;

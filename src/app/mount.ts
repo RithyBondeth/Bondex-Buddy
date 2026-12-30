@@ -40,6 +40,7 @@ import {
   openSettingsWindow,
   setCompanionOpen,
   observeBuddyOpen,
+  observeIntegrationsChanged,
 } from '../platform/desktop';
 import {
   createCompanionPocket,
@@ -264,6 +265,39 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     openSettings() {
       void openSettingsWindow().catch(console.error);
     },
+    refreshAgents() {
+      void updateAgentCue();
+    },
+    getWellness() {
+      return {
+        waterEnabled: progress.waterMinutes !== 0,
+        keepAwakeFocus: progress.keepAwakeFocus,
+      };
+    },
+    async allowWellness(enabled: boolean) {
+      progress = {
+        ...progress,
+        waterMinutes: enabled ? progress.waterMinutes || 60 : 0,
+        keepAwakeFocus: enabled,
+      };
+      waterSchedule.configure(progress.waterMinutes, Date.now());
+      if (!enabled && focusHeldAwake) {
+        focusHeldAwake = false;
+        keepAwakeActive = false;
+        habitat.classList.remove('is-awake');
+        await setKeepAwake(false).catch(() => {});
+      }
+      render();
+      await persist();
+    },
+    isSetupDone() {
+      return progress.setupDone;
+    },
+    markSetupDone() {
+      if (progress.setupDone) return;
+      progress = { ...progress, setupDone: true };
+      void persist();
+    },
     onAwakeChange(status) {
       keepAwakeActive = status.active;
       if (!status.active) focusHeldAwake = false;
@@ -337,6 +371,10 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   const unsubscribePocket = await observeBuddyOpen((tab) => {
     if (tab === 'close') {
       void changePocket(false);
+      return;
+    }
+    if (tab === 'setup') {
+      void changePocket(true, 'focus', 'setup');
       return;
     }
     if (
@@ -1060,10 +1098,14 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   };
   void updateAgentCue();
   const agentInterval = setInterval(() => void updateAgentCue(), 2500);
+  const unsubscribeIntegrations = await observeIntegrationsChanged(() => {
+    void updateAgentCue();
+  });
   const dispose = () => {
     disposed = true;
     clearInterval(interval);
     clearInterval(agentInterval);
+    unsubscribeIntegrations();
     clearTimeout(greetingEnd);
     clearTimeout(pouchCueTimer);
     clearTimeout(retrySave);

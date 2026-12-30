@@ -2,7 +2,6 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import {
   disconnectedAgents,
   type AgentKind,
-  type AgentSession,
   type AgentSnapshot,
   type ClipboardSnapshot,
   type KeepAwakeStatus,
@@ -19,6 +18,14 @@ const preview: ClipboardSnapshot = {
   entries: [],
   error: null,
   revision: 0,
+};
+
+const previewAgentState: {
+  connections: AgentSnapshot['connections'];
+  tokenUsageEnabled: boolean;
+} = {
+  connections: structuredClone(disconnectedAgents),
+  tokenUsageEnabled: false,
 };
 
 let previewAwake: KeepAwakeStatus & { expiresAt: number | null } = {
@@ -40,11 +47,17 @@ export function readClipboard(): Promise<ClipboardSnapshot> {
 }
 
 export async function editClipboard(
-  action: 'pin' | 'remove' | 'clear',
+  action: 'enable' | 'pause' | 'pin' | 'remove' | 'clear',
   id?: number,
 ): Promise<ClipboardSnapshot> {
   if (native) return invoke('clipboard_edit', { action, id });
   switch (action) {
+    case 'enable':
+      preview.enabled = true;
+      break;
+    case 'pause':
+      preview.enabled = false;
+      break;
     case 'clear':
       preview.entries = [];
       break;
@@ -56,6 +69,16 @@ export async function editClipboard(
       if (entry) entry.pinned = !entry.pinned;
     }
   }
+  preview.revision++;
+  return structuredClone(preview);
+}
+
+export async function allowClipboard(
+  cleanUrls = true,
+): Promise<ClipboardSnapshot> {
+  if (native) return invoke('allow_clipboard', { cleanUrls });
+  preview.enabled = true;
+  if (cleanUrls) preview.autoCleanUrls = true;
   preview.revision++;
   return structuredClone(preview);
 }
@@ -104,19 +127,160 @@ export function addPreviewClips(): void {
 }
 
 export function readAgents(): Promise<AgentSnapshot> {
-  return native
-    ? invoke('agent_snapshot')
-    : Promise.resolve({
-        connections: disconnectedAgents,
-        sessions: [],
-        cue: null,
-        handoffs: [],
-        usage: [],
-        tokenUsageEnabled: false,
-      });
+  if (native) return invoke('agent_snapshot');
+  const connected = previewAgentState.connections
+    .filter((c) => c.installed)
+    .map((c) => c.agent);
+  const now = Date.now();
+  const sampleProjects: AgentSnapshot['projects'] = connected.length
+    ? [
+        ...(connected.includes('antigravity')
+          ? [
+              {
+                name: 'Bondex-Buddy',
+                agents: ['antigravity'] as AgentKind[],
+                sessions: 2,
+                requests: 14,
+                toolCalls: 42,
+                model: 'gemini-4-neon-high',
+                tokens: {
+                  input: 1_007_000,
+                  cached: 864_600,
+                  output: 6_717,
+                  total: 1_013_717,
+                },
+                lastActiveAt: now - 120_000,
+                live: false,
+                latestSession: 'demo-agy-1',
+                latestAgent: 'antigravity' as AgentKind,
+              },
+            ]
+          : []),
+        ...(connected.includes('codex')
+          ? [
+              {
+                name: 'Bondeth Portfolio',
+                agents: ['codex'] as AgentKind[],
+                sessions: 3,
+                requests: 22,
+                toolCalls: 64,
+                model: 'gpt-6.3-astra',
+                tokens: previewAgentState.tokenUsageEnabled
+                  ? {
+                      input: 12_400_000,
+                      cached: 11_800_000,
+                      output: 98_400,
+                      total: 12_498_400,
+                    }
+                  : null,
+                lastActiveAt: now - 1_800_000,
+                live: false,
+                latestSession: 'demo-codex-1',
+                latestAgent: 'codex' as AgentKind,
+              },
+            ]
+          : []),
+        ...(connected.includes('claude')
+          ? [
+              {
+                name: 'Apsara-Elearning-API',
+                agents: ['claude'] as AgentKind[],
+                sessions: 2,
+                requests: 18,
+                toolCalls: 31,
+                model: 'claude-opus-5-6',
+                tokens: previewAgentState.tokenUsageEnabled
+                  ? {
+                      input: 4_150_000,
+                      cached: 3_720_000,
+                      output: 44_200,
+                      total: 4_194_200,
+                    }
+                  : null,
+                lastActiveAt: now - 5_400_000,
+                live: false,
+                latestSession: 'demo-claude-1',
+                latestAgent: 'claude' as AgentKind,
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const totalTokens = sampleProjects.reduce<AgentSnapshot['totals']['tokens']>(
+    (acc, p) => {
+      if (!p.tokens) return acc;
+      if (!acc) return { ...p.tokens };
+      return {
+        input: (acc.input ?? 0) + (p.tokens.input ?? 0),
+        cached: (acc.cached ?? 0) + (p.tokens.cached ?? 0),
+        output: (acc.output ?? 0) + (p.tokens.output ?? 0),
+        total: acc.total + p.tokens.total,
+      };
+    },
+    null,
+  );
+  const usage: AgentSnapshot['usage'] = connected.map((agent) => {
+    const mine = sampleProjects.filter((p) => p.latestAgent === agent);
+    const first = mine[0];
+    return {
+      agent,
+      sessions: mine.reduce((s, p) => s + p.sessions, 0),
+      projects: mine.length,
+      requests: mine.reduce((s, p) => s + p.requests, 0),
+      toolCalls: mine.reduce((s, p) => s + p.toolCalls, 0),
+      toolFailures: 0,
+      modelCalls: mine.reduce((s, p) => s + p.requests * 2, 0),
+      thinkingMs: 0,
+      latestTokens: first?.tokens ?? null,
+      totalTokens: first?.tokens ?? null,
+      primaryModel: first?.model ?? null,
+      lastActiveAt: first?.lastActiveAt ?? null,
+      topProjects: mine.map((p) => p.name),
+      recentTokensOnly: false,
+      tokenSignalAt: first?.lastActiveAt ?? null,
+    };
+  });
+  return Promise.resolve({
+    connections: structuredClone(previewAgentState.connections),
+    sessions: [],
+    cue: null,
+    handoffs: [],
+    usage,
+    projects: sampleProjects,
+    rateLimits: connected.includes('codex')
+      ? [
+          {
+            agent: 'codex',
+            plan: 'plus',
+            primary: {
+              usedPercent: 68,
+              windowMinutes: 300,
+              resetsAtMs: now + 72 * 60_000,
+            },
+            secondary: {
+              usedPercent: 16,
+              windowMinutes: 10080,
+              resetsAtMs: now + 6 * 86_400_000,
+            },
+            updatedAt: now - 120_000,
+          },
+        ]
+      : [],
+    totals: {
+      sessions: sampleProjects.reduce((s, p) => s + p.sessions, 0),
+      projects: sampleProjects.length,
+      requests: sampleProjects.reduce((s, p) => s + p.requests, 0),
+      toolCalls: sampleProjects.reduce((s, p) => s + p.toolCalls, 0),
+      tokens: totalTokens,
+    },
+    tokenUsageEnabled: previewAgentState.tokenUsageEnabled,
+  });
 }
 
-export async function handoffAgent(item: AgentSession): Promise<string> {
+export async function handoffAgent(item: {
+  agent: AgentKind;
+  session: string;
+}): Promise<string> {
   if (!native) throw new Error('Session shortcuts run in the desktop app.');
   const result = await invoke<'opened' | 'copiedCommand' | 'copiedSession'>(
     'agent_handoff',
@@ -131,9 +295,62 @@ export async function connectAgent(
   agent: AgentKind,
   connect: boolean,
 ): Promise<void> {
-  if (!native)
-    throw new Error('Agent connections are available in the desktop app.');
+  if (!native) {
+    const entry = previewAgentState.connections.find((c) => c.agent === agent);
+    if (entry) entry.installed = connect;
+    if (connect && (agent === 'codex' || agent === 'claude'))
+      previewAgentState.tokenUsageEnabled = true;
+    return;
+  }
   await invoke('agent_connect', { agent, connect });
+}
+
+export interface BatchConnectResult {
+  connected: AgentKind[];
+  failed: { agent: string; error: string }[];
+}
+
+export async function connectAllAgents(
+  agents?: AgentKind[],
+): Promise<BatchConnectResult> {
+  if (!native) {
+    const targets = agents
+      ? previewAgentState.connections.filter((c) => agents.includes(c.agent))
+      : previewAgentState.connections.filter((c) => c.detected && !c.installed);
+    for (const item of targets) item.installed = true;
+    if (targets.some((t) => t.agent === 'codex' || t.agent === 'claude'))
+      previewAgentState.tokenUsageEnabled = true;
+    return {
+      connected: targets.map((t) => t.agent),
+      failed: [],
+    };
+  }
+  return invoke('agent_connect_all', { agents: agents ?? null });
+}
+
+export async function setAgentTokenUsage(enabled: boolean): Promise<boolean> {
+  if (!native) {
+    previewAgentState.tokenUsageEnabled = enabled;
+    return enabled;
+  }
+  return invoke('set_agent_token_usage', { enabled });
+}
+
+export interface LaunchAtLoginState {
+  enabled: boolean;
+  editable: boolean;
+}
+
+export async function readLaunchAtLogin(): Promise<LaunchAtLoginState> {
+  if (!native) return { enabled: false, editable: false };
+  return invoke('launch_at_login');
+}
+
+export async function setLaunchAtLogin(
+  enabled: boolean,
+): Promise<LaunchAtLoginState> {
+  if (!native) return { enabled: false, editable: false };
+  return invoke('set_launch_at_login', { enabled });
 }
 
 function readPreviewAwake(): KeepAwakeStatus {

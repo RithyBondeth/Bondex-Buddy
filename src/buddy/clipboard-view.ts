@@ -1,5 +1,6 @@
 import {
   addPreviewClips,
+  allowClipboard,
   copyClip,
   copyPlainText,
   editClipboard,
@@ -13,6 +14,7 @@ import {
   errorMessage,
   type Announce,
 } from './dom';
+import { icon } from './icons';
 import { relativeTime, selectClips, type ClipboardSnapshot } from './model';
 import { cleanTrackingUrl } from '../engine/tools';
 
@@ -28,8 +30,12 @@ export function clipboardView(
   const title = element('div', 'clipboard-title');
   const count = element('span', 'clipboard-count', 'Loading…');
   title.append(element('h2', '', 'Clipboard'), count);
+  const headingActions = element('div', 'clipboard-heading-actions');
+  const captureToggle = button('Allow', 'task-button task-focus-button');
+  captureToggle.hidden = true;
   const clear = button('Clear all', 'text-button');
-  heading.append(title, clear);
+  headingActions.append(captureToggle, clear);
+  heading.append(title, headingActions);
   const tools = element('div', 'clipboard-tools');
   const searchLabel = element('label', 'search-box');
   const search = element('input');
@@ -66,13 +72,53 @@ export function clipboardView(
   let renderKey = '';
   let clearTimer: ReturnType<typeof setTimeout> | undefined;
 
+  function allowCard() {
+    const card = element('div', 'allow-card');
+    const mark = element('span', 'allow-card-icon');
+    mark.append(icon('clipboard'));
+    const headingText = element('h3', '', 'Allow Clipboard');
+    const copy = element(
+      'p',
+      '',
+      'Keep recent text clips, pin keepers, and strip tracking links automatically. Local only.',
+    );
+    const allowBtn = button(
+      'Allow Clipboard & Clean URLs',
+      'allow-card-button',
+    );
+    allowBtn.disabled = busy;
+    allowBtn.addEventListener(
+      'click',
+      () =>
+        void run(async () => {
+          snapshot = await allowClipboard(true);
+          announce('Clipboard & Clean URLs allowed.');
+        }),
+    );
+    card.append(mark, headingText, copy, allowBtn);
+    return card;
+  }
+
+  captureToggle.addEventListener('click', () => {
+    if (!snapshot) return;
+    const enabling = !snapshot.enabled;
+    void run(async () => {
+      snapshot = enabling
+        ? await allowClipboard(true)
+        : await editClipboard('pause');
+      announce(
+        enabling ? 'Clipboard capture allowed.' : 'Clipboard capture paused.',
+      );
+    });
+  });
+
   function render(force = false) {
     if (!snapshot) return;
     problem.textContent = snapshot.error;
     problem.hidden = !snapshot.error;
     const entries = selectClips(snapshot.entries, search.value, onlyPinned);
     const extras = [
-      snapshot.enabled ? 'Capturing' : 'Capture paused',
+      snapshot.enabled ? 'Capturing' : 'Paused',
       snapshot.autoCleanUrls ? 'Clean URLs' : '',
       snapshot.autoClearMinutes
         ? `Auto-clear ${snapshot.autoClearMinutes}m`
@@ -82,8 +128,19 @@ export function clipboardView(
       .join(' · ');
     count.textContent = `${entries.length} ${onlyPinned ? 'pinned ' : ''}clip${entries.length === 1 ? '' : 's'} · ${extras}`;
     count.classList.toggle('is-capturing', snapshot.enabled);
+    captureToggle.hidden = !snapshot.enabled && snapshot.entries.length === 0;
+    captureToggle.textContent = snapshot.enabled ? 'Pause' : 'Allow';
+    captureToggle.classList.toggle('task-focus-button', !snapshot.enabled);
+    captureToggle.disabled = busy;
     clear.disabled = !snapshot.entries.length || busy;
-    const key = JSON.stringify([snapshot.revision, search.value, onlyPinned]);
+    clear.hidden = !snapshot.entries.length;
+    tools.hidden = !snapshot.enabled && snapshot.entries.length === 0;
+    const key = JSON.stringify([
+      snapshot.revision,
+      snapshot.enabled,
+      search.value,
+      onlyPinned,
+    ]);
     if (!force && renderKey === key) return;
     renderKey = key;
     // Keep keyboard focus on the same action when a refresh changes the list.
@@ -208,22 +265,22 @@ export function clipboardView(
     list.replaceChildren(
       ...(nodes.length
         ? nodes
-        : [
-            emptyState(
-              search.value
-                ? 'No matching clips.'
-                : onlyPinned
-                  ? 'A home for your keepers.'
-                  : 'A little space for useful things.',
-              search.value
-                ? 'Try another word or clear your search.'
-                : onlyPinned
-                  ? 'Pin a clip to keep it here after you quit.'
-                  : snapshot.enabled
-                    ? 'Copy some text in any app to keep it here.'
-                    : 'Enable clipboard capture in menu bar Settings.',
-            ),
-          ]),
+        : !snapshot.enabled && !search.value && !onlyPinned
+          ? [allowCard()]
+          : [
+              emptyState(
+                search.value
+                  ? 'No matching clips.'
+                  : onlyPinned
+                    ? 'A home for your keepers.'
+                    : 'Ready to catch your next copy.',
+                search.value
+                  ? 'Try another word or clear your search.'
+                  : onlyPinned
+                    ? 'Pin a clip to keep it here after you quit.'
+                    : 'Copy text in any app and it will appear right here.',
+              ),
+            ]),
     );
     if (focused) {
       const target = Array.from(
@@ -283,7 +340,9 @@ export function clipboardView(
   return {
     section,
     refresh,
-    focus: () => search.focus(),
+    focus: () => {
+      if (!tools.hidden) search.focus();
+    },
     dispose: () => clearTimeout(clearTimer),
   };
 }

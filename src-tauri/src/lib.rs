@@ -1,4 +1,5 @@
 mod activity;
+mod agent_local;
 mod agent_usage;
 mod agents;
 mod clipboard;
@@ -61,6 +62,7 @@ pub fn run() {
             clipboard::clipboard_snapshot,
             clipboard::clipboard_capture_status,
             clipboard::set_clipboard_capture,
+            clipboard::allow_clipboard,
             clipboard::set_clipboard_options,
             clipboard::clipboard_edit,
             clipboard::clipboard_copy,
@@ -83,6 +85,7 @@ pub fn run() {
             agents::agent_token_usage,
             agents::set_agent_token_usage,
             agents::agent_connect,
+            agents::agent_connect_all,
             roaming::play_snapshot,
             roaming::set_play_context,
             roaming::set_playful_roaming,

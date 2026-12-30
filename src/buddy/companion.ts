@@ -1,6 +1,7 @@
 import { clipboardView } from './clipboard-view';
 import { agentsView } from './agents-view';
 import { createCommandPalette, type CommandItem } from './command-bar';
+import { createQuickSetup } from './quick-setup';
 import { button, element, errorMessage } from './dom';
 import { icon } from './icons';
 import type {
@@ -37,7 +38,8 @@ import './companion.css';
 
 export type PocketTab =
   'focus' | 'clipboard' | 'files' | 'notes' | 'agents' | 'system';
-export type PocketView = 'reminder' | 'handoffs' | 'water' | 'command';
+export type PocketView =
+  'reminder' | 'handoffs' | 'water' | 'command' | 'setup';
 
 const timerLabels = {
   ready: 'Ready',
@@ -111,6 +113,11 @@ export function createCompanionPocket(
     selectPreset(preset: FocusPreset): void;
     selectCompanion(id: CompanionId): void;
     openSettings(): void;
+    refreshAgents(): void;
+    getWellness(): { waterEnabled: boolean; keepAwakeFocus: boolean };
+    allowWellness(enabled: boolean): Promise<void>;
+    isSetupDone(): boolean;
+    markSetupDone(): void;
     onAwakeChange?: (status: KeepAwakeStatus) => void;
   },
 ) {
@@ -217,7 +224,11 @@ export function createCompanionPocket(
   const clipboard = clipboardView(announce, (text) => tasks.addFromText(text));
   const pouch = pouchView(announce);
   const notes = notesView(announce, (text) => tasks.addFromText(text));
-  const agents = agentsView(announce, controls.dismissHandoff);
+  const agents = agentsView(
+    announce,
+    controls.dismissHandoff,
+    controls.refreshAgents,
+  );
   const system = systemView(
     announce,
     (status) => {
@@ -468,6 +479,14 @@ export function createCompanionPocket(
         run: () => controls.togglePocketSize(),
       },
       {
+        id: 'open-setup',
+        title: 'Quick Allow — One-click setup',
+        subtitle: 'Allow clipboard, detected AI agents, water walks & more',
+        iconName: 'spark',
+        keywords: 'allow setup onboarding permissions connect agents clipboard',
+        run: () => quickSetup.open(),
+      },
+      {
         id: 'open-settings',
         title: 'Open Settings…',
         subtitle: 'Companion, modular tools, clipboard & agents',
@@ -526,9 +545,19 @@ export function createCompanionPocket(
 
     return items;
   });
-  sheet.append(commandPalette.element);
+  const quickSetup = createQuickSetup(announce, {
+    getWellness: controls.getWellness,
+    allowWellness: controls.allowWellness,
+    onPermissionsChanged: () => {
+      controls.refreshAgents();
+      void clipboard.refresh().catch(() => {});
+    },
+    onDismiss: controls.markSetupDone,
+  });
+  sheet.append(commandPalette.element, quickSetup.element);
   cmdButton.addEventListener('click', () => {
     closeOverflowMenu();
+    quickSetup.close(false);
     void system.loadSnippets().catch(() => {});
     commandPalette.toggle();
   });
@@ -670,6 +699,11 @@ export function createCompanionPocket(
       run: () => void;
     }[] = [
       {
+        iconName: 'spark',
+        title: 'Quick Allow…',
+        run: () => quickSetup.open(),
+      },
+      {
         iconName: 'command',
         title: 'Command bar',
         hint: '⌘K',
@@ -685,7 +719,7 @@ export function createCompanionPocket(
         run: () => controls.togglePocketSize(),
       },
       {
-        iconName: 'spark',
+        iconName: 'heart',
         title: abilityNames[currentCompanion],
         run: () => controls.replayAbility(),
       },
@@ -887,11 +921,18 @@ export function createCompanionPocket(
       event.preventDefault();
       event.stopPropagation();
       closeOverflowMenu(false);
+      quickSetup.close(false);
       void system.loadSnippets().catch(() => {});
       commandPalette.toggle();
       return;
     }
     if (event.key === 'Escape') {
+      if (quickSetup.isOpen()) {
+        event.preventDefault();
+        event.stopPropagation();
+        quickSetup.close(true);
+        return;
+      }
       if (overflowOpen) {
         event.preventDefault();
         event.stopPropagation();
@@ -1001,6 +1042,7 @@ export function createCompanionPocket(
       if (!value) {
         closeOverflowMenu(false);
         commandPalette.setOpen(false);
+        quickSetup.close(false);
         if (!water.hidden) showFocusPage('timer');
       }
       if (value) {
@@ -1010,9 +1052,12 @@ export function createCompanionPocket(
           if (view === 'reminder') showTasks(true, true);
           else if (view === 'handoffs') agents.showHandoffs();
           else if (view === 'water') showWater();
+          else if (view === 'setup') quickSetup.open();
           else if (view === 'command') {
             void system.loadSnippets().catch(() => {});
             commandPalette.setOpen(true);
+          } else if (!controls.isSetupDone() && tab === 'focus') {
+            quickSetup.open();
           } else if (tab === 'notes') notes.focus();
           else {
             const { direct } = partitionTabs();

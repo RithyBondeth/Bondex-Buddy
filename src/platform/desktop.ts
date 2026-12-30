@@ -57,6 +57,13 @@ export async function setCompanionOpen(
     : { width: 220, height: 200 };
 }
 
+export async function observeIntegrationsChanged(
+  callback: () => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  return listen('integrations-changed', () => callback());
+}
+
 export async function observeBuddyOpen(
   callback: (tab: string) => void,
 ): Promise<() => void> {

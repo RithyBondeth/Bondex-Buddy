@@ -114,6 +114,13 @@ pub fn require_settings(window: &WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
+pub fn require_trusted(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() != LABEL && window.label() != "main" {
+        return Err("Only Bondex Buddy can change preferences.".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn read_habitat_settings(
     window: WebviewWindow,
@@ -159,7 +166,7 @@ pub struct LaunchAtLogin {
 
 #[tauri::command]
 pub fn launch_at_login(window: WebviewWindow) -> Result<LaunchAtLogin, String> {
-    require_settings(&window)?;
+    require_trusted(&window)?;
     let enabled = window
         .app_handle()
         .autolaunch()
@@ -173,7 +180,7 @@ pub fn launch_at_login(window: WebviewWindow) -> Result<LaunchAtLogin, String> {
 
 #[tauri::command]
 pub fn set_launch_at_login(window: WebviewWindow, enabled: bool) -> Result<LaunchAtLogin, String> {
-    require_settings(&window)?;
+    require_trusted(&window)?;
     if cfg!(debug_assertions) {
         return Err("Launch at login is available in the installed app.".into());
     }
@@ -184,5 +191,6 @@ pub fn set_launch_at_login(window: WebviewWindow, enabled: bool) -> Result<Launc
         manager.disable()
     }
     .map_err(|e| e.to_string())?;
+    let _ = window.app_handle().emit("integrations-changed", ());
     launch_at_login(window)
 }
