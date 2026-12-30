@@ -1,6 +1,11 @@
 import { SpiritEngine, formatCountdown, timerDuration } from '../engine/spirit';
 import type { Mood } from '../engine/spirit';
-import { awardCompletions, canEquip, canWear } from '../engine/progress';
+import {
+  awardCompletions,
+  canEquip,
+  canWear,
+  decodeTools,
+} from '../engine/progress';
 import { localDay, recordFocusDay } from '../engine/focus-day';
 import { isFocusPreset } from '../../website/shared/focus-presets';
 import { companionNames, isCompanion } from '../engine/companions';
@@ -32,6 +37,7 @@ import {
   observeGhost,
   updateHitMask,
   openBuddyPanel,
+  openSettingsWindow,
   setCompanionOpen,
   observeBuddyOpen,
 } from '../platform/desktop';
@@ -40,7 +46,7 @@ import {
   type PocketTab,
   type PocketView,
 } from '../buddy/companion';
-import { readAgents } from '../buddy/api';
+import { readAgents, setKeepAwake } from '../buddy/api';
 import { icon } from '../buddy/icons';
 import type { AgentSession, AgentSnapshot } from '../buddy/model';
 import { createPetAgentThought } from '../buddy/pet-agent';
@@ -77,6 +83,11 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     void openBuddyPanel().catch(console.error);
   });
   pet.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      void changePocket(true, 'focus', 'command');
+      return;
+    }
     if (
       event.key.toLowerCase() === 'u' &&
       !event.metaKey &&
@@ -121,8 +132,11 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   };
   const moodLabel = document.createElement('p');
   moodLabel.className = 'mood-label';
+  const moodDot = document.createElement('span');
+  moodDot.className = 'mood-dot';
+  moodDot.setAttribute('aria-hidden', 'true');
   const moodText = document.createElement('span');
-  moodLabel.append(icon('pocket'), moodText);
+  moodLabel.append(moodDot, moodText);
   const waterCue = document.createElement('div');
   waterCue.className = 'water-break-cue';
   waterCue.setAttribute('aria-hidden', 'true');
@@ -164,9 +178,26 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
   let browserWaterUntil = 0;
   let latestSnapshot: AgentSnapshot | null = null;
   let handoff: AgentSession | undefined;
+  let keepAwakeActive = false;
+  let focusHeldAwake = false;
   const dismissedHandoffs = new Set<string>();
   const handoffKey = (item: AgentSession) =>
     `${item.agent}:${item.session}:${item.updatedAt}`;
+  async function syncPocketSize() {
+    const spacious = progress.pocketSize === 'spacious';
+    pocket.setPocketSize(progress.pocketSize);
+    document.documentElement.classList.toggle('pocket-spacious', spacious);
+    if (companionOpen && !pocketBusy) {
+      pocketBusy = true;
+      try {
+        await setCompanionOpen(true, spacious);
+      } catch (error) {
+        console.error('Pocket resize failed:', error);
+      } finally {
+        pocketBusy = false;
+      }
+    }
+  }
   const pocket = createCompanionPocket(() => void changePocket(false), {
     toggle,
     reset,
@@ -207,6 +238,37 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       if (isDesktop()) void returnWaterWalk().catch(console.error);
       void changePocket(false);
     },
+    togglePocketSize() {
+      progress = {
+        ...progress,
+        pocketSize: progress.pocketSize === 'spacious' ? 'compact' : 'spacious',
+      };
+      void syncPocketSize();
+      void persist();
+    },
+    selectPreset(preset) {
+      if (!isFocusPreset(preset)) return;
+      progress = { ...progress, focusPreset: preset };
+      pocket.setFocusPreset(preset);
+      render();
+      void persist();
+    },
+    selectCompanion(id) {
+      if (!isCompanion(id)) return;
+      progress = { ...progress, companion: id };
+      updateCompanion();
+      renderer.replayAbility();
+      render();
+      void persist();
+    },
+    openSettings() {
+      void openSettingsWindow().catch(console.error);
+    },
+    onAwakeChange(status) {
+      keepAwakeActive = status.active;
+      if (!status.active) focusHeldAwake = false;
+      habitat.classList.toggle('is-awake', status.active);
+    },
   });
   habitat.append(pocket.sheet);
   function updateCompanion() {
@@ -226,6 +288,13 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     pocket.setCompanion(id);
   }
   updateCompanion();
+  pocket.setPocketSize(progress.pocketSize);
+  pocket.setTools(progress.tools);
+  pocket.setFocusPreset(progress.focusPreset);
+  document.documentElement.classList.toggle(
+    'pocket-spacious',
+    progress.pocketSize === 'spacious',
+  );
   async function changePocket(
     open: boolean,
     tab: PocketTab = 'focus',
@@ -248,7 +317,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
           await Promise.allSettled(effects.map((effect) => effect.finished));
         }
       }
-      await setCompanionOpen(open);
+      await setCompanionOpen(open, progress.pocketSize === 'spacious');
       document.documentElement.classList.toggle('pocket-expanded', open);
       companionOpen = open;
       habitat.classList.toggle('companion-open', open);
@@ -270,7 +339,9 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       void changePocket(false);
       return;
     }
-    if (['focus', 'clipboard', 'files', 'agents'].includes(tab))
+    if (
+      ['focus', 'clipboard', 'files', 'notes', 'agents', 'system'].includes(tab)
+    )
       void changePocket(
         true,
         tab as PocketTab,
@@ -466,6 +537,22 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
     }
     completed = snapshot.completedFocusSessions;
     const timer = snapshot.timer;
+    const focusingNow = timer?.phase === 'Focus' && timer.status === 'running';
+    if (progress.keepAwakeFocus && focusingNow && !keepAwakeActive) {
+      focusHeldAwake = true;
+      keepAwakeActive = true;
+      habitat.classList.add('is-awake');
+      void setKeepAwake(true).catch(() => {
+        focusHeldAwake = false;
+        keepAwakeActive = false;
+        habitat.classList.remove('is-awake');
+      });
+    } else if (focusHeldAwake && !focusingNow) {
+      focusHeldAwake = false;
+      keepAwakeActive = false;
+      habitat.classList.remove('is-awake');
+      void setKeepAwake(false).catch(() => {});
+    }
     if (timer?.phase !== 'Focus') focusTask = null;
     const checkpoint = engine.checkpoint();
     const previousFocus = progress.activeFocus;
@@ -547,7 +634,7 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       ? `Reminder · ${nextReminder.title}`
       : play.roaming
         ? playLabels[play.action]
-        : `${snapshot.mood === 'TeaBreak' ? 'Tea break' : snapshot.mood}${timer?.status === 'paused' ? ' · paused' : ''}`;
+        : `${snapshot.mood === 'TeaBreak' ? 'Tea break' : snapshot.mood}${timer?.status === 'paused' ? ' · paused' : ''}${keepAwakeActive ? ' · Awake' : ''}`;
     moodLabel.title = snapshot.activityAvailable
       ? 'System idle time is available; no input content is collected.'
       : 'System activity unavailable. Manual focus sessions still work.';
@@ -629,6 +716,9 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
       waterMinutes,
       focusPreset,
       roaming,
+      pocketSize,
+      keepAwakeFocus,
+      tools,
     } = progress;
     const snapshot = {
       progress: {
@@ -642,6 +732,9 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
         waterMinutes,
         focusPreset,
         roaming,
+        pocketSize,
+        keepAwakeFocus,
+        tools,
       },
       saveProblem,
       sound: audio.enabled,
@@ -851,9 +944,36 @@ export async function mountApp(root: HTMLElement): Promise<() => void> {
             if (!isFocusPreset(change.value))
               throw new Error('Choose valid focus and break durations.');
             progress = { ...progress, focusPreset: change.value };
+            pocket.setFocusPreset(change.value);
             render();
             void persist();
             return;
+          case 'pocketSize':
+            progress = {
+              ...progress,
+              pocketSize: change.value === 'spacious' ? 'spacious' : 'compact',
+            };
+            await syncPocketSize();
+            void persist();
+            return;
+          case 'keepAwakeFocus':
+            progress = { ...progress, keepAwakeFocus: Boolean(change.value) };
+            if (!progress.keepAwakeFocus && focusHeldAwake) {
+              focusHeldAwake = false;
+              keepAwakeActive = false;
+              habitat.classList.remove('is-awake');
+              void setKeepAwake(false).catch(() => {});
+            }
+            render();
+            void persist();
+            return;
+          case 'tools': {
+            const nextTools = decodeTools(change.value);
+            progress = { ...progress, tools: nextTools };
+            pocket.setTools(nextTools);
+            void persist();
+            return;
+          }
           case 'ghost':
             await setGhostMode(change.value);
             progress = { ...progress, ghost: change.value };

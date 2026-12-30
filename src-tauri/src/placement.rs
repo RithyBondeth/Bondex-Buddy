@@ -135,6 +135,26 @@ pub fn finish_drag(window: &WebviewWindow) -> bool {
     false
 }
 
+pub fn clamp_for_size(
+    window: &WebviewWindow,
+    p: PhysicalPosition<i32>,
+    logical_width: f64,
+    logical_height: f64,
+) -> tauri::Result<PhysicalPosition<i32>> {
+    if let Some(monitor) = window.current_monitor()?.or(window.primary_monitor()?) {
+        let a = monitor.work_area();
+        let scale = monitor.scale_factor();
+        let width = (logical_width * scale).round() as i32;
+        let height = (logical_height * scale).round() as i32;
+        let max = PhysicalPosition::new(
+            a.position.x + a.size.width as i32 - width,
+            a.position.y + a.size.height as i32 - height,
+        );
+        return Ok(fit(p, a.position, max, 0));
+    }
+    Ok(p)
+}
+
 pub fn keep_visible(window: &WebviewWindow) -> tauri::Result<()> {
     place(window, window.outer_position()?, false)
 }

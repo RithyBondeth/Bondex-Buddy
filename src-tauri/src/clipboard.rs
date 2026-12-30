@@ -32,6 +32,8 @@ pub struct Clip {
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     enabled: bool,
+    auto_clean_urls: bool,
+    auto_clear_minutes: u8,
     entries: Vec<Clip>,
     error: Option<String>,
     revision: u64,
@@ -42,6 +44,10 @@ pub struct Snapshot {
 struct Saved {
     version: u8,
     enabled: bool,
+    #[serde(default)]
+    auto_clean_urls: bool,
+    #[serde(default)]
+    auto_clear_minutes: u8,
     pins: Vec<Clip>,
 }
 
@@ -50,6 +56,7 @@ struct Vault {
     snapshot: Snapshot,
     next_id: u64,
     last_seen: Option<u64>,
+    last_change_ms: Option<u64>,
     seeded: bool,
     read_only: bool,
 }
@@ -63,22 +70,102 @@ fn fingerprint(text: &str) -> u64 {
     hasher.finish()
 }
 
+fn is_tracking_param(key: &str) -> bool {
+    let lower = key.to_ascii_lowercase();
+    lower.starts_with("utm_")
+        || matches!(
+            lower.as_str(),
+            "fbclid"
+                | "gclid"
+                | "dclid"
+                | "gbraid"
+                | "wbraid"
+                | "mc_cid"
+                | "mc_eid"
+                | "igshid"
+                | "si"
+                | "ref_src"
+                | "ref_url"
+                | "spm"
+                | "_hsenc"
+                | "_hsmi"
+                | "mkt_tok"
+                | "vero_id"
+                | "yclid"
+                | "msclkid"
+        )
+}
+
+pub(crate) fn clean_tracking_url(text: &str) -> Option<String> {
+    let trimmed = text.trim();
+    if trimmed.contains(char::is_whitespace)
+        || !(trimmed.starts_with("https://") || trimmed.starts_with("http://"))
+    {
+        return None;
+    }
+    let (without_hash, hash) = match trimmed.split_once('#') {
+        Some((before, after)) => (before, Some(after)),
+        None => (trimmed, None),
+    };
+    let (base, query) = without_hash.split_once('?')?;
+    let mut kept = Vec::new();
+    let mut removed = false;
+    for pair in query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let key = pair.split_once('=').map_or(pair, |(k, _)| k);
+        if is_tracking_param(key) {
+            removed = true;
+        } else {
+            kept.push(pair);
+        }
+    }
+    if !removed {
+        return None;
+    }
+    let mut cleaned = String::from(base);
+    if !kept.is_empty() {
+        cleaned.push('?');
+        cleaned.push_str(&kept.join("&"));
+    }
+    if let Some(fragment) = hash {
+        cleaned.push('#');
+        cleaned.push_str(fragment);
+    }
+    Some(cleaned)
+}
+
+fn valid_clear_minutes(minutes: u8) -> bool {
+    matches!(minutes, 0 | 2 | 5 | 15)
+}
+
 impl Vault {
-    fn capture(&mut self, text: &str, now: u64) {
+    fn capture(&mut self, text: &str, now: u64) -> Option<String> {
         let hash = fingerprint(text);
         if !self.seeded {
             // Enabling capture never imports the clipboard that was already there.
             self.seeded = true;
             self.last_seen = Some(hash);
-            return;
+            return None;
         }
         if self.last_seen.replace(hash) == Some(hash)
             || text.trim().is_empty()
             || text.len() > MAX_TEXT
         {
-            return;
+            return None;
         }
-        if let Some(entry) = self.snapshot.entries.iter_mut().find(|e| e.text == text) {
+        self.last_change_ms = Some(now);
+        let cleaned = self
+            .snapshot
+            .auto_clean_urls
+            .then(|| clean_tracking_url(text))
+            .flatten();
+        let stored = cleaned.as_deref().unwrap_or(text);
+        if let Some(ref updated) = cleaned {
+            self.last_seen = Some(fingerprint(updated));
+        }
+        if let Some(entry) = self.snapshot.entries.iter_mut().find(|e| e.text == stored) {
             entry.copied_at = now;
         } else {
             if self.snapshot.entries.len() == MAX_ITEMS {
@@ -92,18 +179,19 @@ impl Vault {
                 if let Some(id) = oldest {
                     self.snapshot.entries.retain(|e| e.id != id);
                 } else {
-                    return;
+                    return cleaned;
                 }
             }
             self.next_id += 1;
             self.snapshot.entries.push(Clip {
                 id: self.next_id,
-                text: text.into(),
+                text: stored.into(),
                 pinned: false,
                 copied_at: now,
             });
         }
         self.snapshot.revision += 1;
+        cleaned
     }
 
     fn edit(&mut self, action: &str, id: Option<u64>) -> Result<(), String> {
@@ -181,6 +269,8 @@ fn save(path: &Path, vault: &Vault) -> Result<(), String> {
     let saved = Saved {
         version: 1,
         enabled: vault.snapshot.enabled,
+        auto_clean_urls: vault.snapshot.auto_clean_urls,
+        auto_clear_minutes: vault.snapshot.auto_clear_minutes,
         pins: vault
             .snapshot
             .entries
@@ -210,6 +300,7 @@ fn load(path: &Path) -> Result<Vault, String> {
     }
     let saved: Saved = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
     if saved.version != 1
+        || !valid_clear_minutes(saved.auto_clear_minutes)
         || saved.pins.len() > MAX_PINS
         || saved
             .pins
@@ -223,6 +314,8 @@ fn load(path: &Path) -> Result<Vault, String> {
         ..Vault::default()
     };
     vault.snapshot.enabled = saved.enabled;
+    vault.snapshot.auto_clean_urls = saved.auto_clean_urls;
+    vault.snapshot.auto_clear_minutes = saved.auto_clear_minutes;
     vault.snapshot.entries = saved.pins;
     Ok(vault)
 }
@@ -237,8 +330,11 @@ pub fn clipboard_snapshot(
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CaptureStatus {
     enabled: bool,
+    auto_clean_urls: bool,
+    auto_clear_minutes: u8,
     error: Option<String>,
 }
 
@@ -246,6 +342,8 @@ impl From<&Snapshot> for CaptureStatus {
     fn from(snapshot: &Snapshot) -> Self {
         Self {
             enabled: snapshot.enabled,
+            auto_clean_urls: snapshot.auto_clean_urls,
+            auto_clear_minutes: snapshot.auto_clear_minutes,
             error: snapshot.error.clone(),
         }
     }
@@ -288,6 +386,27 @@ pub fn set_clipboard_capture(
         if enabled { "enable" } else { "pause" },
         None,
     )?;
+    Ok(CaptureStatus::from(&vault.snapshot))
+}
+
+#[tauri::command]
+pub fn set_clipboard_options(
+    window: WebviewWindow,
+    state: tauri::State<'_, ClipboardState>,
+    auto_clean_urls: bool,
+    auto_clear_minutes: u8,
+) -> Result<CaptureStatus, String> {
+    crate::settings::require_settings(&window)?;
+    if !valid_clear_minutes(auto_clear_minutes) {
+        return Err("Choose Off, 2, 5, or 15 minutes for clipboard auto-clear.".into());
+    }
+    let mut vault = state.0.lock().map_err(|e| e.to_string())?;
+    let mut next = vault.clone();
+    next.snapshot.auto_clean_urls = auto_clean_urls;
+    next.snapshot.auto_clear_minutes = auto_clear_minutes;
+    next.snapshot.revision += 1;
+    save(&path(window.app_handle())?, &next)?;
+    *vault = next;
     Ok(CaptureStatus::from(&vault.snapshot))
 }
 
@@ -341,6 +460,7 @@ fn copy_from_buddy(app: &tauri::AppHandle, vault: &mut Vault, text: String) -> R
         .write_text(text)
         .map_err(|_| "Could not copy. Try again.".to_string())?;
     vault.last_seen = Some(fingerprint);
+    vault.last_change_ms = Some(crate::agents::now_ms());
     vault.seeded = true;
     Ok(())
 }
@@ -365,10 +485,23 @@ pub fn start(app: &tauri::AppHandle) -> Result<(), String> {
             if let Ok(mut vault) = app.state::<ClipboardState>().0.lock()
                 && vault.snapshot.enabled
             {
+                let now = crate::agents::now_ms();
                 match app.clipboard().read_text() {
                     Ok(text) => {
                         vault.snapshot.error = None;
-                        vault.capture(&text, crate::agents::now_ms());
+                        if let Some(cleaned) = vault.capture(&text, now) {
+                            let _ = app.clipboard().write_text(cleaned);
+                        }
+                        let clear_mins = vault.snapshot.auto_clear_minutes;
+                        if clear_mins > 0
+                            && !text.is_empty()
+                            && let Some(changed) = vault.last_change_ms
+                            && now.saturating_sub(changed) >= u64::from(clear_mins) * 60_000
+                        {
+                            let _ = app.clipboard().clear();
+                            vault.last_seen = None;
+                            vault.last_change_ms = None;
+                        }
                     }
                     Err(error) => {
                         // A clipboard with an image or no text is a valid baseline too.
@@ -376,6 +509,7 @@ pub fn start(app: &tauri::AppHandle) -> Result<(), String> {
                         if error.to_string().contains("not available") {
                             vault.seeded = true;
                             vault.last_seen = None;
+                            vault.last_change_ms = None;
                             vault.snapshot.error = None;
                         } else {
                             vault.snapshot.error =
@@ -460,6 +594,23 @@ mod tests {
         fs::write(&path, b"broken").unwrap();
         assert!(load(&path).is_err());
         fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn cleans_tracking_parameters_without_breaking_regular_urls_or_text() {
+        assert_eq!(
+            clean_tracking_url("https://example.com/post?utm_source=x&id=42&fbclid=abc#top"),
+            Some("https://example.com/post?id=42#top".into())
+        );
+        assert_eq!(
+            clean_tracking_url("https://example.com/video?si=12345"),
+            Some("https://example.com/video".into())
+        );
+        assert_eq!(clean_tracking_url("https://example.com/post?id=42"), None);
+        assert_eq!(
+            clean_tracking_url("hello https://example.com?utm_source=x"),
+            None
+        );
     }
 
     #[test]

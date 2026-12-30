@@ -227,6 +227,12 @@ impl Layout {
             y: p.y.clamp(self.work.y, self.floor()),
         }
     }
+    fn ground(self, p: Point) -> Point {
+        Point {
+            x: p.x.clamp(self.left(), self.right()),
+            y: self.floor(),
+        }
+    }
     fn dock(self) -> Point {
         Point {
             x: match self.edge {
@@ -752,26 +758,37 @@ impl Roamer {
             return Ok(());
         }
         if !allowed {
+            let was_climbing = matches!(
+                self.phase,
+                APPROACH_WALL | CLIMB_UP | HOLD_WALL | CLIMB_DOWN | LEAVE_WALL
+            );
             if self.position.take().is_some() || restart {
                 let p = window.outer_position()?;
-                window.set_position(
-                    bounds
-                        .fit(Point {
-                            x: p.x as f64,
-                            y: p.y as f64,
-                        })
-                        .physical(),
-                )?;
+                let raw = Point {
+                    x: p.x as f64,
+                    y: p.y as f64,
+                };
+                let settled = if !shell.manual_placement.load(Ordering::Relaxed) || was_climbing {
+                    bounds.ground(raw)
+                } else {
+                    bounds.fit(raw)
+                };
+                window.set_position(settled.physical())?;
             }
             self.publish(window, "rest", false, enabled);
             return Ok(());
         }
         if self.position.is_none() {
             let p = window.outer_position()?;
-            let fitted = bounds.fit(Point {
+            let raw = Point {
                 x: p.x as f64,
                 y: p.y as f64,
-            });
+            };
+            let fitted = if shell.manual_placement.load(Ordering::Relaxed) {
+                bounds.fit(raw)
+            } else {
+                bounds.ground(raw)
+            };
             if fitted.physical() != p {
                 window.set_position(fitted.physical())?;
             }

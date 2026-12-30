@@ -2,6 +2,26 @@
 
 A quiet, pixel-art desktop companion for macOS and Windows, based on the project plan in `docs/`.
 
+**Website:** [bondex-buddy.vercel.app](https://bondex-buddy.vercel.app)
+
+<!-- product-images:start -->
+
+## Product preview
+
+<p align="center">
+  <img src="docs/product-images/hero.png" alt="Bondex Buddy — A little life on your desk." width="100%">
+</p>
+
+<table>
+<tr>
+  <td width="33%"><img src="docs/product-images/feature-01.png" alt="Meet your desk spirits. — Switch between Blue Jelly, Ember, Moon, Moss, and seven Avengers in their own pixel-art habitats." width="100%"></td>
+  <td width="33%"><img src="docs/product-images/feature-02.png" alt="Small pocket. Useful tools. — Focus sessions, tasks, clipboard clips, temporary file drops, and agent handoffs in one quiet window." width="100%"></td>
+  <td width="33%"><img src="docs/product-images/feature-03.png" alt="Find your focus rhythm. — Local-first focus, break, and rest timers with gentle water-break reminders." width="100%"></td>
+</tr>
+</table>
+
+<!-- product-images:end -->
+
 ## Current stage
 
 Phases 1–4 and the Ember fox desktop-polish follow-up are merged into `develop` through [PR #6](https://github.com/RithyBondeth/Bondex-Buddy/pull/6). Artwork and the native acceptance fixture are merged through [PR #7](https://github.com/RithyBondeth/Bondex-Buddy/pull/7); both macOS Intel and Windows CI passed. Native GUI acceptance remains separate from those automated checks.

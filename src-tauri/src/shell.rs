@@ -68,11 +68,11 @@ fn pet_local(x: f64, y: f64, scale: f64, width: f64, height: f64, open: bool) ->
 fn hits_pocket(x: f64, y: f64, width: f64, height: f64, open: bool) -> bool {
     // Match the bubble in companion.css. Its trailing dots are decorative.
     let right = width - 10.0;
-    let bottom = height - 76.0;
+    let bottom = height - 84.0;
     if !open || !(10.0..right).contains(&x) || !(10.0..bottom).contains(&y) {
         return false;
     }
-    let radius = 10.0;
+    let radius = 12.0;
     let dx = x - x.clamp(10.0 + radius, right - radius);
     let dy = y - y.clamp(10.0 + radius, bottom - radius);
     dx * dx + dy * dy < radius * radius
@@ -439,10 +439,10 @@ mod tests {
             pet_local(110.0, 100.0, 1.0, 220.0, 200.0, false),
             (110.0, 100.0)
         );
-        assert!(hits_pocket(30.0, 179.0, 264.0, 256.0, true));
+        assert!(hits_pocket(30.0, 171.0, 264.0, 256.0, true));
         assert!(!hits_pocket(10.0, 10.0, 264.0, 256.0, true));
         assert!(!hits_pocket(5.0, 40.0, 264.0, 256.0, true));
-        assert!(!hits_pocket(158.0, 184.0, 264.0, 256.0, true));
+        assert!(!hits_pocket(158.0, 176.0, 264.0, 256.0, true));
         assert!(!hits_pocket(30.0, 40.0, 264.0, 256.0, false));
     }
 

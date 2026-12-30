@@ -12,7 +12,9 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     let focus = MenuItem::with_id(app, "focus", "Focus timer…", true, None::<&str>)?;
     let clipboard = MenuItem::with_id(app, "clipboard", "Open clipboard…", true, None::<&str>)?;
     let files = MenuItem::with_id(app, "files", "File pouch…", true, None::<&str>)?;
+    let notes = MenuItem::with_id(app, "notes", "Scratchpad…", true, None::<&str>)?;
     let agents = MenuItem::with_id(app, "agents", "AI agents…", true, None::<&str>)?;
+    let system = MenuItem::with_id(app, "system", "System & ports…", true, None::<&str>)?;
     let utilities_separator = PredefinedMenuItem::separator(app)?;
     let show = MenuItem::with_id(app, "show", "Show spirit", true, None::<&str>)?;
     let hide = MenuItem::with_id(app, "hide", "Hide spirit", true, None::<&str>)?;
@@ -28,7 +30,9 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
             &focus,
             &clipboard,
             &files,
+            &notes,
             &agents,
+            &system,
             &utilities_separator,
             &show,
             &hide,
@@ -60,7 +64,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, event| {
             if matches!(
                 event.id.as_ref(),
-                "focus" | "clipboard" | "files" | "agents"
+                "focus" | "clipboard" | "files" | "notes" | "agents" | "system"
             ) {
                 crate::panel::request_open(app, event.id.as_ref());
                 return;
@@ -79,7 +83,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
                 return;
             };
             if matches!(event.id.as_ref(), "reset" | "display") {
-                if let Err(error) = crate::panel::set_companion_open(window.clone(), false) {
+                if let Err(error) = crate::panel::set_companion_open(window.clone(), false, None) {
                     eprintln!("Could not collapse Ember before moving: {error}");
                     return;
                 }
