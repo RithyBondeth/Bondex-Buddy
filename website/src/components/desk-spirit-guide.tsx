@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { memo } from 'react';
 import { CardPet, useCardPreview } from './card-pet';
 import { companions } from '@/lib/companions';
 import { abilityNames, trickNames } from '../../shared/abilities';
@@ -13,7 +14,7 @@ const habits = {
   moss: 'Gathers its hind legs into bouncy bunny hops with independent floppy ears and a bobbing sprout. Performs Sprout bounce and Wildflower bloom.',
 } as const;
 
-export function DeskSpiritGuide({
+export const DeskSpiritGuide = memo(function DeskSpiritGuide({
   onChoose,
 }: {
   onChoose: (index: number) => void;
@@ -40,7 +41,7 @@ export function DeskSpiritGuide({
           <Reveal key={pet.id} delay={i * 0.06}>
             <article
               className={'specimen specimen-' + pet.id}
-              {...preview.events(pet.id)}
+              {...preview.events(pet.id, pet.image)}
             >
               <div className="specimen-scene">
                 <Image
@@ -80,4 +81,4 @@ export function DeskSpiritGuide({
       </p>
     </section>
   );
-}
+});

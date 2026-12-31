@@ -1,6 +1,6 @@
 [package]
 name = "tiny-desk-spirit"
-version = "0.1.0"
+version = "0.2.0"
 description = "A quiet pixel-art desktop companion for macOS and Windows"
 edition = "2024"
 rust-version = "1.90"

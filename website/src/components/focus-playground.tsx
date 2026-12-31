@@ -1,11 +1,13 @@
 'use client';
 
+import Image from 'next/image';
 import { LivingPet } from '@/components/ui/living-pet';
-import { startTransition, useEffect, useState } from 'react';
+import { startTransition, useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useCalmMotion } from '@/components/motion-preferences';
 import { easeOut } from '@/lib/motion';
 import { readPreference, writePreference } from '@/lib/local-preferences';
+import { preloadPetImage } from '@/lib/pet-assets';
 import {
   BREAK_MINUTES_MAX,
   DEFAULT_FOCUS_PRESET,
@@ -87,13 +89,22 @@ export function FocusPlayground() {
 
   useEffect(() => {
     if (timer.status !== 'running') return;
+    const deadline = timer.deadline;
     const tick = () => {
       const time = Date.now();
-      if (time >= timer.deadline)
+      if (time >= deadline) {
         setTimer((latest) =>
           latest === timer ? { status: 'complete' } : latest,
         );
-      else setNow(time);
+      } else {
+        // Only trigger a React re-render when the displayed whole second changes.
+        setNow((prev) =>
+          Math.ceil(Math.max(0, deadline - prev) / 1000) ===
+          Math.ceil(Math.max(0, deadline - time) / 1000)
+            ? prev
+            : time,
+        );
+      }
     };
     const interval = window.setInterval(tick, 250);
     document.addEventListener('visibilitychange', tick);
@@ -102,6 +113,16 @@ export function FocusPlayground() {
       document.removeEventListener('visibilitychange', tick);
     };
   }, [timer]);
+
+  const handlePetMessage = useCallback(
+    (text: string) =>
+      setPetMessage((prev) =>
+        prev?.mode === current.id && prev.text === text
+          ? prev
+          : { mode: current.id, text },
+      ),
+    [current.id],
+  );
 
   const updatePreset = ({ focusMinutes, breakMinutes }: FocusPreset) => {
     const next = { focusMinutes, breakMinutes };
@@ -128,6 +149,14 @@ export function FocusPlayground() {
   };
   return (
     <div className="ritual-playground">
+      <Image
+        className="ritual-bg"
+        src="/habitat/scenes/garden.webp"
+        alt=""
+        fill
+        sizes="(max-width: 860px) 92vw, 680px"
+        aria-hidden="true"
+      />
       <div className="ritual-thought">
         <div
           className="ritual-tabs"
@@ -140,6 +169,8 @@ export function FocusPlayground() {
               type="button"
               aria-pressed={mode === i}
               disabled={mode !== i && (running || paused)}
+              onPointerEnter={() => preloadPetImage(item.image)}
+              onFocus={() => preloadPetImage(item.image)}
               onClick={() => {
                 if (mode === i) return;
                 setMode(i);
@@ -281,12 +312,12 @@ export function FocusPlayground() {
           className="ritual-sprite"
           initial={reduce ? false : { opacity: 0, y: 4, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: reduce ? 0 : 0.42, ease: easeOut }}
+          transition={{ duration: reduce ? 0 : 0.34, ease: easeOut }}
         >
           <LivingPet
             kind="ember"
             name="Ember"
-            onMessage={(text) => setPetMessage({ mode: current.id, text })}
+            onMessage={handlePetMessage}
             image={current.image}
             mood={
               current.id === 'focus'

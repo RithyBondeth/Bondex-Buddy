@@ -2,7 +2,9 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
+  useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -30,10 +32,13 @@ export function MotionPreferences({ children }: { children: ReactNode }) {
     readReducedMotion,
     serverReducedMotion,
   );
+  const toggle = useCallback(() => setPaused((p) => !p), []);
+  const value = useMemo(
+    () => ({ paused, reduced, toggle }),
+    [paused, reduced, toggle],
+  );
   return (
-    <Preferences.Provider
-      value={{ paused, reduced, toggle: () => setPaused((p) => !p) }}
-    >
+    <Preferences.Provider value={value}>
       <MotionConfig reducedMotion={paused || reduced ? 'always' : 'never'}>
         <div data-motion-paused={paused}>{children}</div>
       </MotionConfig>
@@ -48,15 +53,20 @@ export function useCalmMotion() {
 
 export function MotionToggle() {
   const { paused, toggle } = useContext(Preferences);
+  const label = paused ? 'Resume motion' : 'Pause motion';
   return (
     <button
       className="motion-toggle"
       type="button"
       onClick={toggle}
       aria-pressed={paused}
+      aria-label={label}
+      title={label}
     >
-      <span aria-hidden="true">{paused ? '▷' : 'Ⅱ'}</span>{' '}
-      {paused ? 'Resume motion' : 'Pause motion'}
+      <span className="motion-toggle-icon" aria-hidden="true">
+        {paused ? '▷' : 'Ⅱ'}
+      </span>
+      <span className="motion-toggle-label">{label}</span>
     </button>
   );
 }

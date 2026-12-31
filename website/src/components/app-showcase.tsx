@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   LivingPet,
@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/living-pet';
 import { Reveal } from '@/components/ui/reveal';
 import type { Companion } from '@/lib/companions';
+import { isTinyPixelSprite, preloadPetImage } from '@/lib/pet-assets';
 import { abilityNames, trickNames } from '../../shared/abilities';
 import './app-showcase.css';
 
@@ -188,62 +189,128 @@ const EXTRA_CAPTURES: readonly CaptureItem[] = [
 ];
 
 const ALL_CAPTURES = [...CAPTURES, ...EXTRA_CAPTURES];
+const FEATURED_SIZES = '(max-width: 960px) 92vw, 410px';
+const COMPACT_SIZES = '(max-width: 960px) 84vw, 320px';
 
 const AGENT_PROVIDERS = [
   {
     id: 'claude',
     name: 'Claude Code',
     icon: '/mascots/claude.png',
+    width: 24,
+    height: 16,
     vector: false,
   },
-  { id: 'codex', name: 'Codex', icon: '/mascots/codex.svg', vector: true },
+  {
+    id: 'codex',
+    name: 'Codex',
+    icon: '/mascots/codex.svg',
+    width: 15,
+    height: 15,
+    vector: true,
+  },
   {
     id: 'gemini',
     name: 'Gemini CLI',
     icon: '/mascots/gemini.png',
+    width: 16,
+    height: 16,
     vector: false,
   },
   {
     id: 'antigravity',
     name: 'Antigravity',
     icon: '/mascots/antigravity.png',
+    width: 16,
+    height: 16,
     vector: false,
   },
-  { id: 'cursor', name: 'Cursor', icon: '/mascots/cursor.png', vector: false },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    icon: '/mascots/cursor.png',
+    width: 16,
+    height: 16,
+    vector: false,
+  },
 ] as const;
 
-export function AppShowcase({
+export const AppShowcase = memo(function AppShowcase({
   companion,
   roster,
   activeIndex,
   onSelectCompanion,
+  onWarmCompanion,
 }: {
   companion: Companion;
   roster: readonly Companion[];
   activeIndex: number;
   onSelectCompanion: (index: number) => void;
+  onWarmCompanion?: (index: number) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string>(CAPTURES[0].id);
+  const [warmCaptureId, setWarmCaptureId] = useState<string | null>(null);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
-  const [actionStatus, setActionStatus] = useState('');
+  const [actionStatus, setActionStatus] = useState<{
+    pet: string;
+    text: string;
+  } | null>(null);
   const actionPetRef = useRef<LivingPetHandle>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   const activeCapture =
     ALL_CAPTURES.find((c) => c.id === selectedId) ?? CAPTURES[0];
+  const warmCapture =
+    warmCaptureId && warmCaptureId !== activeCapture.id
+      ? CAPTURES.find((c) => c.id === warmCaptureId)
+      : undefined;
   const hero = 'kind' in companion;
 
-  const fireAction = (kind: LivingPetAction) =>
-    actionPetRef.current?.trigger(kind);
+  const fireAction = useCallback(
+    (kind: LivingPetAction) => actionPetRef.current?.trigger(kind),
+    [],
+  );
 
-  const openLightbox = (id: string) => {
+  const handleLabMessage = useCallback(
+    (text: string) =>
+      setActionStatus((prev) =>
+        prev?.pet === companion.id && prev.text === text
+          ? prev
+          : { pet: companion.id, text },
+      ),
+    [companion.id],
+  );
+
+  const openLightbox = useCallback((id: string) => {
     const idx = ALL_CAPTURES.findIndex((c) => c.id === id);
-    if (idx >= 0) setLightboxIdx(idx);
-  };
+    if (idx < 0) return;
+    restoreFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setLightboxIdx(idx);
+  }, []);
+
+  const closeLightbox = useCallback(() => {
+    setLightboxIdx(null);
+    const opener = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (opener?.isConnected) {
+      requestAnimationFrame(() => opener.focus());
+    }
+  }, []);
 
   useEffect(() => {
     if (lightboxIdx === null) return;
+    const html = document.documentElement;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightboxIdx(null);
+      if (e.key === 'Escape') closeLightbox();
       else if (e.key === 'ArrowRight')
         setLightboxIdx((i) =>
           i === null ? null : (i + 1) % ALL_CAPTURES.length,
@@ -256,8 +323,17 @@ export function AppShowcase({
         );
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [lightboxIdx]);
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [lightboxIdx, closeLightbox]);
+
+  const labStatusText =
+    actionStatus?.pet === companion.id && actionStatus.text
+      ? actionStatus.text
+      : `Hover & stroke ${companion.name} to pet`;
 
   return (
     <section
@@ -289,8 +365,8 @@ export function AppShowcase({
               <Image
                 src={agent.icon}
                 alt=""
-                width={15}
-                height={15}
+                width={agent.width}
+                height={agent.height}
                 unoptimized
                 className={agent.vector ? 'mascot-svg' : 'mascot-pixel'}
               />
@@ -340,6 +416,8 @@ export function AppShowcase({
                   role="tab"
                   aria-selected={activeCapture.id === item.id}
                   className="showcase-rail-btn"
+                  onPointerEnter={() => setWarmCaptureId(item.id)}
+                  onFocus={() => setWarmCaptureId(item.id)}
                   onClick={() => setSelectedId(item.id)}
                 >
                   <span className="rail-num">{item.tag}</span>
@@ -371,6 +449,19 @@ export function AppShowcase({
 
           {/* Right column: Real desktop wallpaper + genuine 2x Retina transparent app capture */}
           <div className="showcase-viewport">
+            {warmCapture && (
+              <div className="showcase-preload" aria-hidden="true">
+                <Image
+                  src={warmCapture.image}
+                  alt=""
+                  width={warmCapture.width}
+                  height={warmCapture.height}
+                  sizes={warmCapture.compact ? COMPACT_SIZES : FEATURED_SIZES}
+                  quality={90}
+                  loading="eager"
+                />
+              </div>
+            )}
             <div className="showcase-bg-editor" aria-hidden="true">
               <div className="bg-editor-dots">
                 <span />
@@ -399,8 +490,9 @@ export function AppShowcase({
                 alt={activeCapture.title}
                 width={activeCapture.width}
                 height={activeCapture.height}
-                unoptimized
-                priority={activeCapture.id === 'approval'}
+                sizes={activeCapture.compact ? COMPACT_SIZES : FEATURED_SIZES}
+                quality={90}
+                loading="eager"
               />
               <span className="shot-zoom-badge">Click to expand ⤢</span>
             </button>
@@ -435,32 +527,43 @@ export function AppShowcase({
               role="group"
               aria-label="Test any companion live"
             >
-              {roster.map((pet, idx) => (
-                <button
-                  key={pet.id}
-                  type="button"
-                  data-pocket-theme={pet.id}
-                  aria-pressed={idx === activeIndex}
-                  title={`Test ${pet.name}`}
-                  onClick={() => onSelectCompanion(idx)}
-                >
-                  <Image
-                    src={pet.image}
-                    alt={pet.name}
-                    width={22}
-                    height={22}
-                    unoptimized
-                  />
-                </button>
-              ))}
+              {roster.map((pet, idx) => {
+                const tinySprite = isTinyPixelSprite(pet.image);
+                return (
+                  <button
+                    key={pet.id}
+                    type="button"
+                    data-pocket-theme={pet.id}
+                    aria-pressed={idx === activeIndex}
+                    title={`Test ${pet.name}`}
+                    onPointerEnter={() => {
+                      preloadPetImage(pet.image);
+                      onWarmCompanion?.(idx);
+                    }}
+                    onFocus={() => {
+                      preloadPetImage(pet.image);
+                      onWarmCompanion?.(idx);
+                    }}
+                    onClick={() => onSelectCompanion(idx)}
+                  >
+                    <Image
+                      src={pet.image}
+                      alt={pet.name}
+                      width={22}
+                      height={22}
+                      sizes="24px"
+                      quality={tinySprite ? undefined : 90}
+                      unoptimized={tinySprite}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="bento-lab-stage">
             <div className="bento-lab-canvas">
-              <span className="bento-lab-status">
-                {actionStatus || `Hover & stroke ${companion.name} to pet`}
-              </span>
+              <span className="bento-lab-status">{labStatusText}</span>
               <div className="bento-live-pet-box">
                 <LivingPet
                   key={`bento-${companion.id}`}
@@ -469,7 +572,7 @@ export function AppShowcase({
                   name={companion.name}
                   image={companion.image}
                   actionRef={actionPetRef}
-                  onMessage={(text) => setActionStatus(text)}
+                  onMessage={handleLabMessage}
                 />
               </div>
             </div>
@@ -518,12 +621,12 @@ export function AppShowcase({
             <h3>11 companions. Modular tools.</h3>
             <p>
               Switch companions without losing your timer, toggle individual
-              pocket tabs, set water walks, or enable Ghost Mode.
+              pocket tabs, or enable Ghost Mode.
             </p>
           </div>
           <button
             type="button"
-            className="bento-shot-frame"
+            className="bento-capture-stage is-window"
             onClick={() => openLightbox('settings')}
             aria-label="Inspect real Bondex Buddy Settings window"
           >
@@ -532,51 +635,73 @@ export function AppShowcase({
               alt="Real Bondex Buddy Settings window with 11-companion picker"
               width={960}
               height={1240}
-              unoptimized
+              sizes="(max-width: 1040px) 86vw, 340px"
+              quality={90}
             />
+            <span className="stage-zoom-pill" aria-hidden="true">
+              Inspect ⤢
+            </span>
           </button>
         </article>
 
-        {/* Bento 3: Real Quick Allow + Scratchpad */}
+        {/* Bento 3: Real Quick Allow Setup */}
         <article className="bento-card bento-capture-card">
           <div className="bento-copy">
-            <span className="bento-eyebrow">Quick Allow &amp; Scratchpad</span>
+            <span className="bento-eyebrow">One-Click Quick Allow</span>
             <h3>Zero-config local setup.</h3>
             <p>
-              One click connects detected AI CLIs, URL-cleaning clipboard, and
-              autosaved multi-tab Markdown notes — revocable anytime.
+              Auto-detects installed AI CLIs, URL-cleaning clipboard, pet
+              alerts, and water walks — revocable anytime.
             </p>
           </div>
-          <div className="bento-dual-shots">
-            <button
-              type="button"
-              className="bento-shot-frame is-front"
-              onClick={() => openLightbox('quick-allow')}
-              aria-label="Inspect real Quick Allow onboarding dialog"
-            >
-              <Image
-                src="/showcase/real-quick-allow.png"
-                alt="Real Bondex Buddy Quick Allow setup"
-                width={880}
-                height={1000}
-                unoptimized
-              />
-            </button>
-            <button
-              type="button"
-              className="bento-shot-frame is-back"
-              onClick={() => openLightbox('notes')}
-              aria-label="Inspect real Scratchpad Markdown tab"
-            >
-              <Image
-                src="/showcase/real-pocket-notes.png"
-                alt="Real Bondex Buddy Markdown Scratchpad"
-                width={880}
-                height={1000}
-                unoptimized
-              />
-            </button>
+          <button
+            type="button"
+            className="bento-capture-stage is-floating"
+            onClick={() => openLightbox('quick-allow')}
+            aria-label="Inspect real Quick Allow onboarding dialog"
+          >
+            <Image
+              src="/showcase/real-quick-allow.png"
+              alt="Real Bondex Buddy Quick Allow setup"
+              width={880}
+              height={1000}
+              sizes="(max-width: 1040px) 86vw, 340px"
+              quality={90}
+            />
+            <span className="stage-zoom-pill" aria-hidden="true">
+              Inspect ⤢
+            </span>
+          </button>
+        </article>
+
+        {/* Bento 4: Real Markdown Scratchpad */}
+        <article className="bento-card bento-capture-card">
+          <div className="bento-copy">
+            <span className="bento-eyebrow">Markdown Scratchpad</span>
+            <h3>Autosaved multi-tab notes.</h3>
+            <p>
+              Keep release checklists and snippets across tabs with live
+              Markdown preview and one-click +Task conversion.
+            </p>
           </div>
+          <button
+            type="button"
+            className="bento-capture-stage is-floating"
+            onClick={() => openLightbox('notes')}
+            aria-label="Inspect real Scratchpad Markdown tab"
+          >
+            <Image
+              src="/showcase/real-pocket-notes.png"
+              alt="Real Bondex Buddy Markdown Scratchpad"
+              width={880}
+              height={1000}
+              sizes="(max-width: 1040px) 86vw, 340px"
+              quality={90}
+            />
+            <span className="stage-zoom-pill" aria-hidden="true">
+              Inspect ⤢
+            </span>
+          </button>
         </article>
 
         {/* Bento 4 (Full-width): Native Architecture Spec Bar */}
@@ -614,7 +739,7 @@ export function AppShowcase({
             role="dialog"
             aria-modal="true"
             aria-label={ALL_CAPTURES[lightboxIdx].title}
-            onClick={() => setLightboxIdx(null)}
+            onClick={closeLightbox}
           >
             <div
               className="lightbox-inner"
@@ -651,9 +776,10 @@ export function AppShowcase({
                     →
                   </button>
                   <button
+                    ref={closeButtonRef}
                     type="button"
                     aria-label="Close lightbox"
-                    onClick={() => setLightboxIdx(null)}
+                    onClick={closeLightbox}
                   >
                     ✕
                   </button>
@@ -665,7 +791,8 @@ export function AppShowcase({
                   alt={ALL_CAPTURES[lightboxIdx].title}
                   width={ALL_CAPTURES[lightboxIdx].width}
                   height={ALL_CAPTURES[lightboxIdx].height}
-                  unoptimized
+                  sizes="(max-width: 768px) 92vw, 680px"
+                  quality={90}
                 />
               </div>
               <p className="lightbox-caption">
@@ -677,4 +804,4 @@ export function AppShowcase({
         )}
     </section>
   );
-}
+});

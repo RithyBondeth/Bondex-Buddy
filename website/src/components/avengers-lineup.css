@@ -53,7 +53,7 @@
 }
 .lineup-panel[data-pocket-theme='iron-man'],
 .lineup-panel[data-pocket-theme='thor'] {
-  --sprite-shift: -18px;
+  --sprite-shift: -12px;
   --sprite-lean: 4deg;
 }
 .lineup-panel[data-pocket-theme='hulk'] {
@@ -122,33 +122,39 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 60%;
-  max-width: 182px;
+  width: 58%;
+  max-width: 176px;
   aspect-ratio: 1;
+  border-radius: 50%;
   border: 1px dashed var(--pocket-color);
   outline: 1px solid var(--card-bloom);
-  outline-offset: 8px;
-  opacity: 0.24;
+  outline-offset: 6px;
+  opacity: 0.22;
   transform: translate(-50%, -50%) scale(0.86);
   transition:
-    transform 760ms cubic-bezier(0.2, 0.8, 0.25, 1),
-    opacity 550ms ease;
+    transform 620ms cubic-bezier(0.2, 0.8, 0.25, 1),
+    opacity 450ms ease;
 }
 .lineup-sprite {
   position: relative;
   z-index: 1;
-  width: min(84%, 162px);
-  height: auto;
+  height: 76%;
+  width: auto;
+  max-width: 80%;
+  max-height: 158px;
   image-rendering: pixelated;
   filter: drop-shadow(0 5px 0 #100f1ba6);
-  transition: transform 650ms cubic-bezier(0.19, 1, 0.22, 1);
+  transition: transform 520ms cubic-bezier(0.19, 1, 0.22, 1);
 }
 .lineup-panels li:first-child .lineup-sprite {
-  width: min(72%, 215px);
+  height: 80%;
+  width: auto;
+  max-width: 72%;
+  max-height: 176px;
 }
 
 .lineup-panel:is(:hover, :focus-visible) .lineup-orbit {
-  opacity: 0.64;
+  opacity: 0.5;
 }
 
 .lineup-caption {
@@ -198,7 +204,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lineup-frame {
-    height: 118px;
+    height: 132px;
   }
   .lineup-caption {
     padding-bottom: 12px;
@@ -227,7 +233,7 @@
     .lineup-panel:is(:hover, :focus-visible)
     .lineup-sprite {
     transform: translateY(var(--sprite-shift)) rotate(var(--sprite-lean))
-      scale(1.13);
+      scale(1.09);
   }
   [data-motion-paused='false']
     .lineup-panel:is(:hover, :focus-visible)

@@ -5,7 +5,17 @@ import { FocusPlayground } from '@/components/focus-playground';
 import { MotionToggle } from '@/components/motion-preferences';
 import { Reveal } from '@/components/ui/reveal';
 import { PocketGuide } from '@/components/pocket-guide';
+import { BrewInstallPill } from '@/components/brew-install-pill';
 import { repository } from '@/lib/companions';
+import {
+  BREW_UPGRADE_COMMAND,
+  getReleaseDownloads,
+  MACOS_DMG_FILENAME,
+  QUARANTINE_COMMAND,
+  RELEASE_TAG,
+  RELEASES_PAGE_URL,
+  SOURCE_BUILD_URL,
+} from '@/lib/release';
 import blueJellyIcon from './icon.png';
 import './field-guide.css';
 
@@ -32,24 +42,6 @@ const questions = [
   ],
 ];
 
-function releaseDownloads() {
-  return [
-    ['macOS (Apple Silicon)', process.env.BONDEX_MACOS_ARM64_DOWNLOAD_URL],
-    ['macOS (Intel)', process.env.BONDEX_MACOS_INTEL_DOWNLOAD_URL],
-    ['Windows', process.env.BONDEX_WINDOWS_DOWNLOAD_URL],
-  ].flatMap(([label, configured]) => {
-    if (!label || !configured) return [];
-    try {
-      const url = new URL(configured);
-      return url.protocol === 'https:' && !url.username && !url.password
-        ? [{ label, href: url.href }]
-        : [];
-    } catch {
-      return [];
-    }
-  });
-}
-
 function Brand() {
   return (
     <a
@@ -70,10 +62,7 @@ function Brand() {
 }
 
 export default function Home() {
-  const downloads = releaseDownloads();
-  const releaseLabel = downloads.length
-    ? 'Download Bondex Buddy'
-    : 'View release status';
+  const { primary, extras } = getReleaseDownloads();
   return (
     <FieldBackground>
       <a className="skip-link" href="#main-content">
@@ -90,12 +79,15 @@ export default function Home() {
           </div>
           <MotionToggle />
           <a className="button button-small" href="#get-the-app">
-            {downloads.length ? 'Download' : 'Release status'}
+            Download
           </a>
         </nav>
       </header>
       <main id="main-content">
-        <CompanionHero releaseLabel={releaseLabel}>
+        <CompanionHero
+          downloadLabel={primary.label}
+          downloadHref={primary.href}
+        >
           <section
             className="field-section toolkit"
             id="desktop-tools"
@@ -163,7 +155,15 @@ export default function Home() {
           id="get-the-app"
           aria-labelledby="release-title"
         >
-          <div>
+          <Image
+            className="field-release-bg"
+            src="/habitat/scenes/forest.webp"
+            alt=""
+            fill
+            sizes="100vw"
+            aria-hidden="true"
+          />
+          <div className="field-release-inner">
             <Image
               className="field-release-icon"
               src={blueJellyIcon}
@@ -172,36 +172,98 @@ export default function Home() {
               height={64}
               unoptimized
             />
-            <p className="field-label">macOS + Windows · 100% Local</p>
+            <p className="field-label">
+              Latest release · {RELEASE_TAG} · macOS · 100% Local
+            </p>
             <h2 id="release-title">
               Bring a buddy <em>home.</em>
             </h2>
             <p>
-              {downloads.length
-                ? 'Choose the installer for your desktop.'
-                : 'Public installers are in preparation. Follow releases on GitHub or build the desktop app from source.'}
+              Install the latest Bondex Buddy build via direct disk image or one
+              Homebrew Cask command — zero accounts, analytics, or cloud keys.
             </p>
-            <div className="field-release-actions">
-              {downloads.map(({ label, href }) => (
-                <a key={label} className="button button-primary" href={href}>
-                  Download for {label}
-                </a>
-              ))}
-              <a
-                className={
-                  downloads.length ? 'text-link' : 'button button-primary'
-                }
-                href={repository + '/releases'}
-              >
-                GitHub releases
-              </a>
-              <a
-                className="text-link"
-                href={repository + '/tree/develop#start-developing'}
-              >
-                Build from source
-              </a>
+
+            <div className="release-options">
+              <article className="release-option-card">
+                <span className="release-option-tag">
+                  Option 01 · Manual Download
+                </span>
+                <h3>Direct macOS installer</h3>
+                <p>
+                  Download <code>{MACOS_DMG_FILENAME}</code> for Apple Silicon
+                  Macs, open the disk image, and drag{' '}
+                  <strong>Bondex Buddy</strong> into{' '}
+                  <strong>Applications</strong>.
+                </p>
+                <div className="release-option-actions">
+                  <a
+                    className="button button-primary"
+                    href={primary.href}
+                    download
+                  >
+                    <span aria-hidden="true">↓</span> {primary.label}
+                  </a>
+                  {extras.map((item) => (
+                    <a
+                      key={item.id}
+                      className="release-secondary-btn"
+                      href={item.href}
+                      download
+                    >
+                      {item.label}
+                    </a>
+                  ))}
+                </div>
+                <div className="release-option-links">
+                  <a href={RELEASES_PAGE_URL} rel="noopener noreferrer">
+                    Release notes on GitHub ↗
+                  </a>
+                  <a href={SOURCE_BUILD_URL} rel="noopener noreferrer">
+                    Build from source (Intel / Windows) ↗
+                  </a>
+                </div>
+              </article>
+
+              <article className="release-option-card">
+                <span className="release-option-tag">
+                  Option 02 · Homebrew Cask
+                </span>
+                <h3>One-paste terminal setup</h3>
+                <p>
+                  Copies both <code>brew tap</code> and{' '}
+                  <code>brew install --cask</code> for instant installation on
+                  macOS.
+                </p>
+                <div className="release-brew-stack">
+                  <BrewInstallPill />
+                  <small className="release-brew-upgrade">
+                    Upgrade anytime with <code>{BREW_UPGRADE_COMMAND}</code>
+                  </small>
+                </div>
+              </article>
             </div>
+
+            <details className="release-first-launch">
+              <summary>
+                First launch on macOS (allow ad-hoc signed app once)
+              </summary>
+              <div className="release-first-launch-body">
+                <p>
+                  Because Bondex Buddy is independently built and not yet
+                  notarized by Apple, macOS asks you to approve it once on first
+                  launch: open{' '}
+                  <strong>System Settings → Privacy &amp; Security</strong> and
+                  click <strong>Open Anyway</strong>, or clear quarantine in
+                  Terminal:
+                </p>
+                <BrewInstallPill
+                  compact
+                  displayCommand={QUARANTINE_COMMAND}
+                  copyCommand={QUARANTINE_COMMAND}
+                  ariaLabel="Copy macOS quarantine removal command"
+                />
+              </div>
+            </details>
           </div>
         </section>
       </main>

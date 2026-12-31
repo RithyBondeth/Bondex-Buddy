@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import {
   startTransition,
+  useCallback,
   useEffect,
   useState,
   useReducer,
@@ -21,7 +22,9 @@ import {
 import { avengers, companions } from '@/lib/companions';
 import { easeOut } from '@/lib/motion';
 import { readPreference, writePreference } from '@/lib/local-preferences';
+import { isTinyPixelSprite, preloadPetImage } from '@/lib/pet-assets';
 import { useCalmMotion } from '@/components/motion-preferences';
+import { BrewInstallPill } from '@/components/brew-install-pill';
 import { AppShowcase } from './app-showcase';
 import { DeskSpiritGuide } from './desk-spirit-guide';
 import { AvengersLineup } from './avengers-lineup';
@@ -35,10 +38,12 @@ const companionPreference = 'bondex-buddy.preview.companion.v1';
 
 export function CompanionHero({
   children,
-  releaseLabel,
+  downloadLabel,
+  downloadHref,
 }: {
   children: ReactNode;
-  releaseLabel: string;
+  downloadLabel: string;
+  downloadHref: string;
 }) {
   const [habitat, dispatch] = useReducer(
     reduceHabitatSelection,
@@ -48,6 +53,7 @@ export function CompanionHero({
   const selected = habitat.current;
   const loading = habitat.requested !== selected;
   const [showAvengers, setShowAvengers] = useState(false);
+  const [warmIndex, setWarmIndex] = useState<number | null>(null);
   const firstChoice = showAvengers ? avengersStart : 0;
   const choices = showAvengers ? avengers : companions;
   const [petMessage, setPetMessage] = useState<{
@@ -56,25 +62,95 @@ export function CompanionHero({
   } | null>(null);
   const companion = roster[selected];
   const reduce = useCalmMotion();
+
   useEffect(() => {
     const saved = readPreference(companionPreference);
     const index = roster.findIndex(({ id }) => id === saved);
-    if (index <= 0) return;
-    startTransition(() => {
-      setShowAvengers(index >= avengersStart);
-      dispatch({ type: 'request', index });
-    });
+    if (index > 0) {
+      preloadPetImage(roster[index].image);
+      startTransition(() => {
+        setShowAvengers(index >= avengersStart);
+        dispatch({ type: 'request', index });
+      });
+    }
+    // Gently pre-decode the core desk spirits during idle time so switching is instant.
+    const warmCoreSprites = () => {
+      for (const spirit of companions) preloadPetImage(spirit.image);
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warmCoreSprites, { timeout: 1600 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warmCoreSprites, 800);
+    return () => window.clearTimeout(timer);
   }, []);
-  const choose = (index: number) => {
+
+  const warmCompanion = useCallback((index: number) => {
+    const target = roster[index];
+    if (!target) return;
+    preloadPetImage(target.image);
+    setWarmIndex((prev) => (prev === index ? prev : index));
+  }, []);
+
+  const choose = useCallback((index: number) => {
+    const target = roster[index];
+    if (!target) return;
+    preloadPetImage(target.image);
     setPetMessage(null);
     dispatch({ type: 'request', index });
-    writePreference(companionPreference, roster[index].id);
-  };
-  const switchRoster = (heroes: boolean) => {
-    if (heroes === showAvengers) return;
-    setShowAvengers(heroes);
-    choose(heroes ? avengersStart : 0);
-  };
+    writePreference(companionPreference, target.id);
+  }, []);
+
+  const switchRoster = useCallback(
+    (heroes: boolean) => {
+      if (heroes === showAvengers) return;
+      setShowAvengers(heroes);
+      choose(heroes ? avengersStart : 0);
+    },
+    [choose, showAvengers],
+  );
+
+  const handlePetMessage = useCallback((pet: string, text: string) => {
+    setPetMessage((prev) =>
+      prev?.pet === pet && prev.text === text ? prev : { pet, text },
+    );
+  }, []);
+
+  const handleShowcaseSelect = useCallback(
+    (index: number) => {
+      setShowAvengers(index >= avengersStart);
+      choose(index);
+    },
+    [choose],
+  );
+
+  const handleSpiritSelect = useCallback(
+    (index: number) => {
+      setShowAvengers(false);
+      choose(index);
+    },
+    [choose],
+  );
+
+  const handleAvengerSelect = useCallback(
+    (index: number) => {
+      setShowAvengers(true);
+      choose(avengersStart + index);
+    },
+    [choose],
+  );
+
+  const preloadIndices: number[] = [];
+  if (!habitat.loaded[habitat.requested]) {
+    preloadIndices.push(habitat.requested);
+  }
+  if (
+    warmIndex !== null &&
+    warmIndex !== habitat.requested &&
+    !habitat.loaded[warmIndex]
+  ) {
+    preloadIndices.push(warmIndex);
+  }
 
   return (
     <>
@@ -106,12 +182,19 @@ export function CompanionHero({
               for your AI coding agents.
             </p>
             <div className="hero-actions">
-              <a className="button button-primary" href="#get-the-app">
-                {releaseLabel}
+              <a className="button button-primary" href={downloadHref} download>
+                <span aria-hidden="true">↓</span> {downloadLabel}
               </a>
               <a className="hero-demo" href="#showcase">
                 <span aria-hidden="true">▶</span> Real app showcase
               </a>
+            </div>
+            <div className="hero-install-brew">
+              <BrewInstallPill compact />
+              <span className="hero-install-note">
+                Homebrew Cask · or{' '}
+                <a href="#get-the-app">all download &amp; install options</a>
+              </span>
             </div>
             <div className="hero-badges" aria-label="Core highlights">
               <span>60 fps stay-still actions</span>
@@ -126,30 +209,24 @@ export function CompanionHero({
           </div>
           <div className="hero-habitat">
             <div className="habitat-preloads" aria-hidden="true">
-              {roster.map((pet, index) => {
-                if (index !== habitat.requested) return null;
+              {preloadIndices.map((index) => {
+                const pet = roster[index];
+                const attempt = habitat.attempts[index];
                 return (
                   <Image
-                    key={`${pet.id}-${habitat.attempts[index]}`}
+                    key={`${pet.id}-${attempt}`}
                     src={pet.habitat.image}
                     alt=""
                     {...HABITAT_DIMENSIONS}
                     sizes={HABITAT_SIZES}
                     loading="eager"
-                    onLoad={() =>
-                      dispatch({
-                        type: 'loaded',
-                        index,
-                        attempt: habitat.attempts[index],
-                      })
-                    }
-                    onError={() =>
-                      dispatch({
-                        type: 'failed',
-                        index,
-                        attempt: habitat.attempts[index],
-                      })
-                    }
+                    ref={(img) => {
+                      if (img && img.complete && img.naturalWidth > 0) {
+                        dispatch({ type: 'loaded', index, attempt });
+                      }
+                    }}
+                    onLoad={() => dispatch({ type: 'loaded', index, attempt })}
+                    onError={() => dispatch({ type: 'failed', index, attempt })}
                   />
                 );
               })}
@@ -157,7 +234,8 @@ export function CompanionHero({
             <CompanionHabitat
               companion={companion}
               loading={loading}
-              onMessage={(pet, text) => setPetMessage({ pet, text })}
+              isInitial={selected === 0}
+              onMessage={handlePetMessage}
             />
             <div className="habitat-location">
               <span className="habitat-light">{companion.habitat.light}</span>
@@ -176,6 +254,7 @@ export function CompanionHero({
               <button
                 type="button"
                 aria-pressed={!showAvengers}
+                onPointerEnter={() => warmCompanion(0)}
                 onClick={() => switchRoster(false)}
               >
                 Desk spirits
@@ -183,6 +262,7 @@ export function CompanionHero({
               <button
                 type="button"
                 aria-pressed={showAvengers}
+                onPointerEnter={() => warmCompanion(avengersStart)}
                 onClick={() => switchRoster(true)}
               >
                 Avengers
@@ -197,38 +277,48 @@ export function CompanionHero({
               role="group"
               aria-label="Preview a companion"
             >
-              {choices.map((pet, i) => (
-                <button
-                  key={pet.id}
-                  type="button"
-                  aria-pressed={habitat.requested === firstChoice + i}
-                  aria-label={
-                    'species' in pet ? `${pet.name}, ${pet.species}` : pet.name
-                  }
-                  data-pocket-theme={pet.id}
-                  onClick={() => choose(firstChoice + i)}
-                  className="pet-choice"
-                >
-                  <Image
-                    src={pet.image}
-                    alt=""
-                    width={40}
-                    height={40}
-                    unoptimized
-                  />
-                  <span className="pet-choice-name">{pet.name}</span>
-                  {habitat.requested === firstChoice + i && (
-                    <motion.span
-                      className="choice-indicator"
-                      layoutId="pet-choice-indicator"
-                      transition={{
-                        duration: reduce ? 0 : 0.38,
-                        ease: easeOut,
-                      }}
+              {choices.map((pet, i) => {
+                const rosterIndex = firstChoice + i;
+                const tinySprite = isTinyPixelSprite(pet.image);
+                return (
+                  <button
+                    key={pet.id}
+                    type="button"
+                    aria-pressed={habitat.requested === rosterIndex}
+                    aria-label={
+                      'species' in pet
+                        ? `${pet.name}, ${pet.species}`
+                        : pet.name
+                    }
+                    data-pocket-theme={pet.id}
+                    onPointerEnter={() => warmCompanion(rosterIndex)}
+                    onFocus={() => warmCompanion(rosterIndex)}
+                    onClick={() => choose(rosterIndex)}
+                    className="pet-choice"
+                  >
+                    <Image
+                      src={pet.image}
+                      alt=""
+                      width={40}
+                      height={40}
+                      sizes="40px"
+                      quality={tinySprite ? undefined : 90}
+                      unoptimized={tinySprite}
                     />
-                  )}
-                </button>
-              ))}
+                    <span className="pet-choice-name">{pet.name}</span>
+                    {habitat.requested === rosterIndex && (
+                      <motion.span
+                        className="choice-indicator"
+                        layoutId="pet-choice-indicator"
+                        transition={{
+                          duration: reduce ? 0 : 0.3,
+                          ease: easeOut,
+                        }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
             <p className="pet-interaction-hint" role="status">
               {habitat.error !== null
@@ -246,25 +336,12 @@ export function CompanionHero({
         companion={companion}
         roster={roster}
         activeIndex={selected}
-        onSelectCompanion={(index) => {
-          setShowAvengers(index >= avengersStart);
-          choose(index);
-        }}
+        onSelectCompanion={handleShowcaseSelect}
+        onWarmCompanion={warmCompanion}
       />
       {children}
-      <DeskSpiritGuide
-        onChoose={(index) => {
-          setShowAvengers(false);
-          choose(index);
-        }}
-      />
-      <AvengersLineup
-        active={companion.id}
-        onChoose={(index) => {
-          setShowAvengers(true);
-          choose(avengersStart + index);
-        }}
-      />
+      <DeskSpiritGuide onChoose={handleSpiritSelect} />
+      <AvengersLineup active={companion.id} onChoose={handleAvengerSelect} />
     </>
   );
 }

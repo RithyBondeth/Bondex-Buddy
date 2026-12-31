@@ -2,7 +2,24 @@
 
 A quiet, pixel-art desktop companion for macOS and Windows, based on the project plan in `docs/`.
 
-**Website:** [bondex-buddy.vercel.app](https://bondex-buddy.vercel.app)
+**Website:** [bondex-buddy.vercel.app](https://bondex-buddy.vercel.app) · **Download:** [Latest macOS Release (`v0.2.0`)](https://github.com/RithyBondeth/Bondex-Buddy/releases/latest)
+
+## Install (macOS Apple Silicon)
+
+### Homebrew Cask
+
+```sh
+brew tap rithybondeth/bondex-buddy https://github.com/RithyBondeth/Bondex-Buddy
+brew install --cask rithybondeth/bondex-buddy/bondex-buddy
+```
+
+Upgrade anytime with `brew upgrade --cask bondex-buddy`.
+
+### Manual Download
+
+Download **`Bondex.Buddy.dmg`** from the [latest GitHub Release](https://github.com/RithyBondeth/Bondex-Buddy/releases/latest), open it, and drag **Bondex Buddy** into **Applications**.
+
+> First launch: Bondex Buddy is ad-hoc signed (not yet Apple notarized). Approve it once in **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine "/Applications/Bondex Buddy.app"`.
 
 <!-- product-images:start -->
 

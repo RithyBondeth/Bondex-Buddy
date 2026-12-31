@@ -168,10 +168,9 @@ button:focus-visible {
   text-decoration: none;
   white-space: nowrap;
   transition:
-    background 240ms var(--ease-out),
-    border-color 240ms var(--ease-out),
-    transform 240ms var(--ease-out),
-    box-shadow 240ms var(--ease-out);
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
 }
 .button:hover {
   background: var(--raised);
@@ -226,8 +225,9 @@ button:focus-visible {
 .motion-toggle:hover {
   color: var(--foreground);
 }
-.motion-toggle span {
+.motion-toggle-icon {
   font-size: 15px;
+  line-height: 1;
 }
 .text-link {
   display: inline-flex;
@@ -533,10 +533,11 @@ h2 {
 }
 .ritual-art {
   width: 112px;
-  height: 94px;
-  margin-top: 14px;
+  height: 112px;
+  margin-top: 18px;
 }
 .browser-demo {
+  margin-top: 10px;
   color: var(--muted-foreground);
   font-size: 11px;
   text-align: center;
@@ -664,6 +665,9 @@ html:has([data-motion-paused='true']) {
   }
 }
 @media (max-width: 767px) {
+  html {
+    scroll-padding-top: 110px;
+  }
   .site-header {
     min-height: 80px;
     padding: 0 6%;
@@ -682,11 +686,14 @@ html:has([data-motion-paused='true']) {
     display: none;
   }
   .motion-toggle {
-    font-size: 0;
-    padding: 10px;
+    min-inline-size: 36px;
+    padding: 6px;
   }
-  .motion-toggle span {
-    font-size: 19px;
+  .motion-toggle-label {
+    display: none;
+  }
+  .motion-toggle-icon {
+    font-size: 18px;
   }
   .button-small {
     padding: 10px 12px;
@@ -801,8 +808,9 @@ html:has([data-motion-paused='true']) {
   }
   .site-header .motion-toggle {
     justify-content: center;
-    min-inline-size: 28px;
-    padding: 3px;
+    min-inline-size: 36px;
+    min-block-size: 36px;
+    padding: 4px;
   }
 }
 @media (max-width: 420px) {
@@ -870,7 +878,6 @@ html:has([data-motion-paused='true']) {
   pointer-events: none;
   visibility: hidden;
   object-fit: contain;
-  filter: drop-shadow(0 5px 0 #10101008);
 }
 .living-pet[data-pet-ready='true'] .living-pet-fallback {
   visibility: hidden;

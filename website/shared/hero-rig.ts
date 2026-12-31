@@ -233,8 +233,18 @@ function isBlinking(elapsed: number, period: number): boolean {
   return cycle % 3 === 1 && phaseMs >= start + 230 && phaseMs < start + 340;
 }
 
-/** Cut the original pixels once. A held prop travels with the hand that owns it. */
-export function createHeroRig(id: HeroId, image: HTMLImageElement) {
+type HeroParts = {
+  core: HTMLCanvasElement;
+  arms: { left: HTMLCanvasElement; right: HTMLCanvasElement };
+};
+
+const heroPartsCache = new WeakMap<HTMLImageElement, Map<HeroId, HeroParts>>();
+
+function getHeroParts(id: HeroId, image: HTMLImageElement): HeroParts {
+  let byHero = heroPartsCache.get(image);
+  const cached = byHero?.get(id);
+  if (cached) return cached;
+
   function sheet() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 36;
@@ -280,6 +290,19 @@ export function createHeroRig(id: HeroId, image: HTMLImageElement) {
     core.pen.drawImage(core.canvas, 21, 20, 3, 12, 21, 20, 3, 12);
     core.pen.restore();
   }
+
+  const parts: HeroParts = { core: core.canvas, arms };
+  if (!byHero) {
+    byHero = new Map();
+    heroPartsCache.set(image, byHero);
+  }
+  byHero.set(id, parts);
+  return parts;
+}
+
+/** Cut the original pixels once. A held prop travels with the hand that owns it. */
+export function createHeroRig(id: HeroId, image: HTMLImageElement) {
+  const { core, arms } = getHeroParts(id, image);
   const face = faceZones[id];
 
   return (
@@ -408,18 +431,18 @@ export function createHeroRig(id: HeroId, image: HTMLImageElement) {
 
     // Draw articulated head (rows 0..17), torso (17..29), and legs (29..36).
     if (isAbility) {
-      c.drawImage(core.canvas, 0, 0);
+      c.drawImage(core, 0, 0);
     } else {
       // Head with smooth horizontal gaze & vertical bob.
-      c.drawImage(core.canvas, 0, 0, 36, 17, headOffsetX, headY, 36, 17);
+      c.drawImage(core, 0, 0, 36, 17, headOffsetX, headY, 36, 17);
       // Torso connecting head cleanly to waist.
-      c.drawImage(core.canvas, 0, 17, 36, 12, 0, 17 + headY, 36, 12 - headY);
+      c.drawImage(core, 0, 17, 36, 12, 0, 17 + headY, 36, 12 - headY);
       // Left and right legs with smooth stride / dangle kick.
       for (const side of [-1, 1]) {
         const start = side < 0 ? 0 : 18;
         const step = legSwing * side;
         c.drawImage(
-          core.canvas,
+          core,
           start,
           29,
           18,

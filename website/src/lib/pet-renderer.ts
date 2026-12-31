@@ -54,53 +54,124 @@ const faces: Partial<Record<PetKind, { eyes: Eye[]; ink: string }>> = {
   },
 };
 
-/** Render-time eye & secondary-motion layers leave the preserved PNG artwork untouched. */
-export function createPetRenderer(
+type PreparedPetBase = {
+  base: HTMLCanvasElement;
+  alphaMask: Uint8Array;
+};
+
+const preparedBaseCache = new WeakMap<
+  HTMLImageElement,
+  Map<string, PreparedPetBase>
+>();
+const heroMaskCache = new WeakMap<HTMLImageElement, Uint8Array>();
+
+function buildAlphaMask(data: Uint8ClampedArray): Uint8Array {
+  const count = PET_RESOLUTION * PET_RESOLUTION;
+  const mask = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    mask[i] = data[i * 4 + 3];
+  }
+  return mask;
+}
+
+function getPreparedBase(
   image: HTMLImageElement,
   kind: PetKind,
   mood: PetMood,
-) {
+): PreparedPetBase | null {
+  let byVariant = preparedBaseCache.get(image);
+  const key = `${kind}:${mood}`;
+  const cached = byVariant?.get(key);
+  if (cached) return cached;
+
   const base = document.createElement('canvas');
   base.width = base.height = PET_RESOLUTION;
-  const context = base.getContext('2d');
+  const context = base.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
   context.imageSmoothingEnabled = false;
   context.drawImage(image, 0, 0, PET_RESOLUTION, PET_RESOLUTION);
+
+  const frame = context.getImageData(0, 0, PET_RESOLUTION, PET_RESOLUTION);
   const face = faces[kind];
   if (mood === 'idle' && face) {
-    const frame = context.getImageData(0, 0, PET_RESOLUTION, PET_RESOLUTION);
+    const { data } = frame;
     for (const eye of face.eyes) {
       for (let y = eye.y; y < eye.y + eye.height; y++) {
         for (let x = eye.x; x < eye.x + eye.width; x++) {
           const offset = (y * PET_RESOLUTION + x) * 4;
           // Only replace the dark eye pixels, sampling the fur directly above.
           if (
-            frame.data[offset + 3] < 128 ||
-            frame.data[offset] +
-              frame.data[offset + 1] +
-              frame.data[offset + 2] >=
-              300
+            data[offset + 3] < 128 ||
+            data[offset] + data[offset + 1] + data[offset + 2] >= 300
           )
             continue;
           const fur = ((eye.y - 2) * PET_RESOLUTION + x) * 4;
-          frame.data.set(frame.data.slice(fur, fur + 4), offset);
+          data[offset] = data[fur];
+          data[offset + 1] = data[fur + 1];
+          data[offset + 2] = data[fur + 2];
+          data[offset + 3] = data[fur + 3];
         }
       }
     }
     context.putImageData(frame, 0, 0);
   }
+
+  const entry: PreparedPetBase = {
+    base,
+    alphaMask: buildAlphaMask(frame.data),
+  };
+  if (!byVariant) {
+    byVariant = new Map();
+    preparedBaseCache.set(image, byVariant);
+  }
+  byVariant.set(key, entry);
+  return entry;
+}
+
+/** Lightweight cached hit-tester for articulated heroes that render directly via HeroRig. */
+export function createHeroHitTest(
+  image: HTMLImageElement,
+): ((x: number, y: number) => boolean) | null {
+  let mask = heroMaskCache.get(image);
+  if (!mask) {
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = PET_RESOLUTION;
+    const context = probe.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.imageSmoothingEnabled = false;
+    context.drawImage(image, 0, 0, PET_RESOLUTION, PET_RESOLUTION);
+    mask = buildAlphaMask(
+      context.getImageData(0, 0, PET_RESOLUTION, PET_RESOLUTION).data,
+    );
+    heroMaskCache.set(image, mask);
+  }
+  const alphaMask = mask;
+  return (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < 1 &&
+    y < 1 &&
+    alphaMask[
+      Math.floor(y * PET_RESOLUTION) * PET_RESOLUTION +
+        Math.floor(x * PET_RESOLUTION)
+    ] >= 128;
+}
+
+/** Render-time eye & secondary-motion layers leave the preserved PNG artwork untouched. */
+export function createPetRenderer(
+  image: HTMLImageElement,
+  kind: PetKind,
+  mood: PetMood,
+) {
+  const prepared = getPreparedBase(image, kind, mood);
+  if (!prepared) return null;
+  const { base, alphaMask } = prepared;
+  const face = faces[kind];
   const layer = document.createElement('canvas');
   layer.width = layer.height = PET_RESOLUTION;
   const pen = layer.getContext('2d');
   if (!pen) return null;
   pen.imageSmoothingEnabled = false;
-
-  const pixels = context.getImageData(
-    0,
-    0,
-    PET_RESOLUTION,
-    PET_RESOLUTION,
-  ).data;
 
   const draw = (
     output: CanvasRenderingContext2D,
@@ -360,11 +431,9 @@ export function createPetRenderer(
       y >= 0 &&
       x < 1 &&
       y < 1 &&
-      pixels[
-        (Math.floor(y * PET_RESOLUTION) * PET_RESOLUTION +
-          Math.floor(x * PET_RESOLUTION)) *
-          4 +
-          3
+      alphaMask[
+        Math.floor(y * PET_RESOLUTION) * PET_RESOLUTION +
+          Math.floor(x * PET_RESOLUTION)
       ] >= 128,
   });
 }

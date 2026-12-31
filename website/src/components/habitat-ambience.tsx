@@ -7,6 +7,24 @@ import './habitat-ambience.css';
 type Habitat = 'garden' | 'moonlight' | 'forest' | 'tidepool';
 const W = 320;
 const H = 240;
+const FRAME_MS = 1000 / 60;
+const FRAME_TOLERANCE = 1.5;
+
+const GARDEN_PATHS = [
+  [0.19, 0.49, 0.08, 0.09],
+  [0.81, 0.45, 0.07, 0.12],
+  [0.29, 0.73, 0.05, 0.04],
+] as const;
+const GARDEN_COLORS = ['#eab96b', '#d3b5d5', '#f0d393'] as const;
+const MOON_STARS = [
+  [0.14, 0.37],
+  [0.29, 0.24],
+  [0.7, 0.26],
+  [0.88, 0.18],
+  [0.9, 0.43],
+  [0.24, 0.14],
+] as const;
+const FOREST_COLORS = ['#84975b', '#a2a967', '#c1a568'] as const;
 
 function butterfly(
   ctx: CanvasRenderingContext2D,
@@ -29,30 +47,20 @@ function butterfly(
 function paint(ctx: CanvasRenderingContext2D, habitat: Habitat, t: number) {
   ctx.clearRect(0, 0, W, H);
   if (habitat === 'garden') {
-    const paths = [
-      [0.19, 0.49, 0.08, 0.09],
-      [0.81, 0.45, 0.07, 0.12],
-      [0.29, 0.73, 0.05, 0.04],
-    ];
-    paths.forEach(([x, y, dx, dy], i) =>
+    for (let i = 0; i < GARDEN_PATHS.length; i++) {
+      const [x, y, dx, dy] = GARDEN_PATHS[i];
       butterfly(
         ctx,
         Math.round((x + Math.sin(t * 0.5 + i * 2) * dx) * W),
         Math.round((y + Math.sin(t * 0.73 + i * 3) * dy) * H),
         t,
         i * 2,
-        ['#eab96b', '#d3b5d5', '#f0d393'][i],
-      ),
-    );
+        GARDEN_COLORS[i],
+      );
+    }
   } else if (habitat === 'moonlight') {
-    [
-      [0.14, 0.37],
-      [0.29, 0.24],
-      [0.7, 0.26],
-      [0.88, 0.18],
-      [0.9, 0.43],
-      [0.24, 0.14],
-    ].forEach(([x, y], i) => {
+    for (let i = 0; i < MOON_STARS.length; i++) {
+      const [x, y] = MOON_STARS[i];
       ctx.globalAlpha =
         0.25 + (Math.sin(t * (0.9 + i * 0.07) + i * 1.9) + 1) * 0.36;
       ctx.fillStyle = '#be9c52';
@@ -60,7 +68,7 @@ function paint(ctx: CanvasRenderingContext2D, habitat: Habitat, t: number) {
       ctx.fillRect(Math.round(x * W) - 2, Math.round(y * H), 5, 1);
       ctx.fillStyle = '#fff8ce';
       ctx.fillRect(Math.round(x * W), Math.round(y * H), 1, 1);
-    });
+    }
     for (let i = 0; i < 7; i++) {
       const side = i % 2 ? 0.79 : 0.2;
       const x = Math.round((side + Math.sin(t * 0.34 + i * 2.7) * 0.09) * W);
@@ -98,7 +106,7 @@ function paint(ctx: CanvasRenderingContext2D, habitat: Habitat, t: number) {
       ctx.save();
       ctx.translate(Math.round(x), Math.round(y));
       ctx.rotate(Math.sin(progress * Math.PI * 4 + i) * 0.7 + i);
-      ctx.fillStyle = ['#84975b', '#a2a967', '#c1a568'][i % 3];
+      ctx.fillStyle = FOREST_COLORS[i % 3];
       ctx.fillRect(-2, -1, 5, 3);
       ctx.fillRect(-1, -2, 3, 5);
       ctx.fillStyle = '#657d4c';
@@ -133,13 +141,15 @@ export function HabitatAmbience({
       cancelAnimationFrame(frame);
       frame = 0;
       last = null;
+      drawn = -Infinity;
     };
     const tick = (time: number) => {
       frame = 0;
       if (!visible || document.hidden || calm || !active) return;
-      if (last !== null) elapsed.current += time - last;
+      if (last !== null)
+        elapsed.current += Math.min(100, Math.max(0, time - last));
       last = time;
-      if (time - drawn >= 1000 / 24) {
+      if (time - drawn >= FRAME_MS - FRAME_TOLERANCE) {
         paint(ctx, habitat, elapsed.current / 1000);
         drawn = time;
       }

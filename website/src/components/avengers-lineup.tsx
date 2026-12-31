@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { memo } from 'react';
 import { CardPet, useCardPreview } from './card-pet';
 import { motion } from 'motion/react';
 import { useCalmMotion } from './motion-preferences';
@@ -7,7 +8,7 @@ import { avengers } from '@/lib/companions';
 import { abilityNames, trickNames } from '../../shared/abilities';
 import './avengers-lineup.css';
 
-export function AvengersLineup({
+export const AvengersLineup = memo(function AvengersLineup({
   onChoose,
   active,
 }: {
@@ -15,15 +16,15 @@ export function AvengersLineup({
   active: string;
 }) {
   const calm = useCalmMotion();
-
   const preview = useCardPreview();
+
   return (
     <section
       className="field-section avengers-lineup"
       id="avengers"
       aria-labelledby="avengers-title"
     >
-      <header className="lineup-intro">
+      <div className="lineup-intro">
         <h2 id="avengers-title">
           Meet the <em>Avengers.</em>
         </h2>
@@ -31,24 +32,24 @@ export function AvengersLineup({
           Seven articulated heroes with blinking expressions, custom locomotion,
           stationary tricks, hover petting, and signature abilities.
         </p>
-      </header>
+      </div>
       <ul className="lineup-panels">
         {avengers.map((hero, index) => (
           <motion.li
             key={hero.id}
-            initial={false}
-            whileInView={calm ? undefined : { y: [20, 0], opacity: [0.65, 1] }}
+            initial={calm ? false : { opacity: 0.65, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
             transition={{
-              duration: 0.65,
+              duration: calm ? 0 : 0.52,
               ease: easeOut,
-              delay: (index % 4) * 0.07,
+              delay: calm ? 0 : (index % 4) * 0.05,
             }}
-            viewport={{ once: true, amount: 0.22 }}
+            viewport={{ once: true, amount: 0.15 }}
             data-reveal
           >
             <a
               className="lineup-panel"
-              {...preview.events(hero.id)}
+              {...preview.events(hero.id, hero.image)}
               data-pocket-theme={hero.id}
               href="#habitat-preview"
               aria-current={hero.id === active ? true : undefined}
@@ -90,4 +91,4 @@ export function AvengersLineup({
       </ul>
     </section>
   );
-}
+});

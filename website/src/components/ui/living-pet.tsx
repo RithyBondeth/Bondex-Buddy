@@ -2,6 +2,8 @@
 
 import Image from 'next/image';
 import {
+  memo,
+  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -10,6 +12,7 @@ import {
   type Ref,
 } from 'react';
 import { useCalmMotion } from '@/components/motion-preferences';
+import { isTinyPixelSprite } from '@/lib/pet-assets';
 import { REACTION_MS, type PetKind, type PetMood } from '@/lib/pet-animation';
 import { PET_RESOLUTION } from '@/lib/pet-renderer';
 import { cn } from '@/lib/utils';
@@ -31,7 +34,7 @@ const greetings: Record<PetKind, string> = {
   hero: 'Ready when you are. Stroke to pet or click for signature move.',
 };
 
-export function LivingPet({
+export const LivingPet = memo(function LivingPet({
   kind,
   hero,
   name,
@@ -39,6 +42,7 @@ export function LivingPet({
   mood = 'idle',
   className,
   eager = false,
+  active = true,
   onMessage,
   moveBy,
   actionRef,
@@ -50,6 +54,7 @@ export function LivingPet({
   mood?: PetMood;
   className?: string;
   eager?: boolean;
+  active?: boolean;
   onMessage?: (message: string) => void;
   moveBy?: (distance: number) => number;
   actionRef?: Ref<LivingPetHandle>;
@@ -75,80 +80,121 @@ export function LivingPet({
     image,
     mood,
     calm,
+    active,
   });
   const hovered = useRef(false);
   const focused = useRef(false);
   const greeting = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dismiss = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dropTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const boundsRef = useRef<DOMRect | null>(null);
+  const lastMessageRef = useRef<string | null>(null);
+  const onMessageRef = useRef(onMessage);
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+  }, [onMessage]);
   const [curious, setCurious] = useState(false);
   const companionId = hero ?? (kind === 'hero' ? 'ember' : kind);
   const ability = abilityNames[companionId];
   const trick = trickNames[companionId];
   const [celebrating, setCelebrating] = useState(false);
+  const celebratingRef = useRef(false);
   const [statusNote, setStatusNote] = useState('');
   const press = useRef<{ id: number; x: number } | null>(null);
   const moved = useRef(false);
   const [dragging, setDragging] = useState(false);
   const hintId = useId();
 
-  useEffect(
-    () => () => {
+  const emitMessage = useCallback((text: string) => {
+    if (lastMessageRef.current === text) return;
+    lastMessageRef.current = text;
+    onMessageRef.current?.(text);
+  }, []);
+
+  useEffect(() => {
+    const invalidateBounds = () => {
+      boundsRef.current = null;
+    };
+    window.addEventListener('scroll', invalidateBounds, { passive: true });
+    window.addEventListener('resize', invalidateBounds, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', invalidateBounds);
+      window.removeEventListener('resize', invalidateBounds);
       if (dismiss.current) clearTimeout(dismiss.current);
       if (greeting.current) clearTimeout(greeting.current);
       if (dropTimer.current) clearTimeout(dropTimer.current);
+    };
+  }, []);
+
+  const announce = useCallback(
+    (label: string, ms: number) => {
+      celebratingRef.current = true;
+      setCelebrating(true);
+      setStatusNote(label);
+      emitMessage(label);
+      drawOnce.current?.();
+      if (dismiss.current) clearTimeout(dismiss.current);
+      dismiss.current = setTimeout(() => {
+        celebratingRef.current = false;
+        setCelebrating(false);
+        setStatusNote('');
+        emitMessage(getBehavior().curious ? greetings[kind] : '');
+        dismiss.current = null;
+      }, ms);
     },
-    [],
+    [drawOnce, emitMessage, getBehavior, kind],
   );
 
-  const announce = (label: string, ms: number) => {
-    setCelebrating(true);
-    setStatusNote(label);
-    onMessage?.(label);
-    drawOnce.current?.();
-    if (dismiss.current) clearTimeout(dismiss.current);
-    dismiss.current = setTimeout(() => {
-      setCelebrating(false);
-      setStatusNote('');
-      onMessage?.(getBehavior().curious ? greetings[kind] : '');
-      dismiss.current = null;
-    }, ms);
-  };
-
-  useImperativeHandle(actionRef, () => ({
-    trigger(action: LivingPetAction) {
-      if (dropTimer.current) clearTimeout(dropTimer.current);
-      if (action === 'ability') {
-        startReaction();
-        announce(
-          mood === 'sleeping' ? 'Shh. Cozy dreams.' : ability,
-          REACTION_MS,
-        );
-      } else if (action === 'trick') {
-        startTrick();
-        announce(mood === 'sleeping' ? 'Shh. Cozy dreams.' : trick, TRICK_MS);
-      } else if (action === 'pat') {
-        startHeadPat();
-        announce('Feeling loved ♡', 1300);
-      } else if (action === 'drop') {
-        setSpriteDragging(true);
-        setDragging(true);
-        onMessage?.('Holding on!');
-        drawOnce.current?.();
-        dropTimer.current = setTimeout(() => {
-          setSpriteDragging(false);
-          setDragging(false);
-          announce('Soft landing!', 900);
-          dropTimer.current = null;
-        }, 560);
-      }
-    },
-  }));
+  useImperativeHandle(
+    actionRef,
+    () => ({
+      trigger(action: LivingPetAction) {
+        if (dropTimer.current) clearTimeout(dropTimer.current);
+        if (action === 'ability') {
+          startReaction();
+          announce(
+            mood === 'sleeping' ? 'Shh. Cozy dreams.' : ability,
+            REACTION_MS,
+          );
+        } else if (action === 'trick') {
+          startTrick();
+          announce(mood === 'sleeping' ? 'Shh. Cozy dreams.' : trick, TRICK_MS);
+        } else if (action === 'pat') {
+          startHeadPat();
+          announce('Feeling loved ♡', 1300);
+        } else if (action === 'drop') {
+          setSpriteDragging(true);
+          setDragging(true);
+          emitMessage('Holding on!');
+          drawOnce.current?.();
+          dropTimer.current = setTimeout(() => {
+            setSpriteDragging(false);
+            setDragging(false);
+            announce('Soft landing!', 900);
+            dropTimer.current = null;
+          }, 560);
+        }
+      },
+    }),
+    [
+      ability,
+      announce,
+      drawOnce,
+      emitMessage,
+      mood,
+      setSpriteDragging,
+      startHeadPat,
+      startReaction,
+      startTrick,
+      trick,
+    ],
+  );
 
   const notify = () => {
-    const active = performance.now() - getBehavior().reactionAt < REACTION_MS;
-    onMessage?.(
-      active
+    const isReacting =
+      performance.now() - getBehavior().reactionAt < REACTION_MS;
+    emitMessage(
+      isReacting
         ? mood === 'sleeping'
           ? 'Shh. Cozy dreams.'
           : ability
@@ -166,19 +212,24 @@ export function LivingPet({
     else notify();
     drawOnce.current?.();
   };
-  const isOnPet = (event: {
-    currentTarget: HTMLButtonElement;
-    clientX: number;
-    clientY: number;
-  }) => {
-    const bounds = event.currentTarget.getBoundingClientRect();
+  const readBounds = (target: HTMLButtonElement, force = false) => {
+    if (force || !boundsRef.current) {
+      boundsRef.current = target.getBoundingClientRect();
+    }
+    return boundsRef.current;
+  };
+  const isPointInPet = (bounds: DOMRect, clientX: number, clientY: number) => {
     const size = Math.min(bounds.width, bounds.height);
+    if (!size) return false;
     return contains(
-      (event.clientX - bounds.left - (bounds.width - size) / 2) / size,
-      (event.clientY - bounds.top - (bounds.height - size) / 2) / size,
+      (clientX - bounds.left - (bounds.width - size) / 2) / size,
+      (clientY - bounds.top - (bounds.height - size) / 2) / size,
     );
   };
-  const trackPointer = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const trackPointer = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    refreshBounds = false,
+  ) => {
     const held = press.current;
     if (moveBy && held?.id === event.pointerId) {
       const distance = event.clientX - held.x;
@@ -191,23 +242,25 @@ export function LivingPet({
           engage();
         }
         held.x = event.clientX;
+        boundsRef.current = null;
         step(moveBy(distance));
         return;
       }
     }
     if (event.pointerType === 'touch') return;
-    const inside = isOnPet(event);
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const nx = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
-    const ny = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
+    const bounds = readBounds(event.currentTarget, refreshBounds);
+    if (!bounds.width || !bounds.height) return;
+    const inside = isPointInPet(bounds, event.clientX, event.clientY);
     if (inside) {
+      const nx = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+      const ny = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
       lookAt(hero ? nx * 2 : nx, ny);
       if (!calm && mood !== 'sleeping') {
         const blossomed = strokeAt(nx);
         if (blossomed) {
           announce('Feeling loved ♡', 1300);
-        } else if (getBehavior().petting > 0.32 && !celebrating) {
-          onMessage?.(`Purring happily · keep petting ${name}`);
+        } else if (getBehavior().petting > 0.32 && !celebratingRef.current) {
+          emitMessage(`Purring happily · keep petting ${name}`);
         }
       }
     }
@@ -229,6 +282,7 @@ export function LivingPet({
     : curious
       ? greetings[kind]
       : '';
+  const tinySprite = isTinyPixelSprite(image);
 
   return (
     <div
@@ -247,19 +301,37 @@ export function LivingPet({
         aria-label={`Interact with ${name}`}
         aria-describedby={hintId}
         onClick={(event) => {
-          if (event.detail === 0 || (!moved.current && isOnPet(event))) {
+          const onPet =
+            event.detail === 0 ||
+            (!moved.current &&
+              isPointInPet(
+                readBounds(event.currentTarget, true),
+                event.clientX,
+                event.clientY,
+              ));
+          if (onPet) {
             if (event.shiftKey || event.altKey) triggerTrickClick();
             else triggerAbilityClick();
           }
         }}
         onPointerDown={(event) => {
           moved.current = false;
-          if (!moveBy || event.button !== 0 || !isOnPet(event)) return;
+          if (
+            !moveBy ||
+            event.button !== 0 ||
+            !isPointInPet(
+              readBounds(event.currentTarget, true),
+              event.clientX,
+              event.clientY,
+            )
+          )
+            return;
           press.current = { id: event.pointerId, x: event.clientX };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onLostPointerCapture={() => {
           press.current = null;
+          boundsRef.current = null;
           setDragging(false);
           setSpriteDragging(false);
         }}
@@ -278,11 +350,13 @@ export function LivingPet({
           if (!moveBy || !['ArrowLeft', 'ArrowRight'].includes(event.key))
             return;
           event.preventDefault();
+          boundsRef.current = null;
           step(moveBy(event.key === 'ArrowLeft' ? -16 : 16));
         }}
-        onPointerEnter={trackPointer}
-        onPointerMove={trackPointer}
+        onPointerEnter={(event) => trackPointer(event, true)}
+        onPointerMove={(event) => trackPointer(event, false)}
         onPointerLeave={() => {
+          boundsRef.current = null;
           if (hovered.current) {
             hovered.current = false;
             engage();
@@ -300,10 +374,12 @@ export function LivingPet({
         <Image
           src={image}
           alt=""
-          width={480}
-          height={480}
+          width={256}
+          height={256}
+          sizes="(max-width: 760px) 160px, 260px"
+          quality={tinySprite ? undefined : 90}
           loading={eager ? 'eager' : 'lazy'}
-          unoptimized
+          unoptimized={tinySprite}
           draggable={false}
           className="living-pet-fallback"
         />
@@ -326,4 +402,4 @@ export function LivingPet({
       )}
     </div>
   );
-}
+});

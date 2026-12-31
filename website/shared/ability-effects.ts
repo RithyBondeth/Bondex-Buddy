@@ -14,10 +14,18 @@ const tau = Math.PI * 2;
 const wave = (t: number) => Math.sin(t * Math.PI);
 const fade = (t: number) => Math.min(1, t * 7, (1 - t) * 5);
 
-function stroke(c: Pen, points: Point[], color: string, width = 1) {
+function stroke(
+  c: Pen,
+  points: Point[],
+  color: string,
+  width = 1,
+  start = 0,
+  end = points.length,
+) {
+  if (end - start < 2) return;
   c.beginPath();
-  c.moveTo(...points[0]);
-  for (const point of points.slice(1)) c.lineTo(...point);
+  c.moveTo(points[start][0], points[start][1]);
+  for (let i = start + 1; i < end; i++) c.lineTo(points[i][0], points[i][1]);
   c.strokeStyle = color;
   c.lineWidth = width;
   c.stroke();
@@ -141,8 +149,8 @@ const foxfire: Effects = (c, t, _, front) => {
     ];
     const trail = Array.from({ length: 14 }, (_, j) => point((13 - j) * 0.08));
     stroke(c, trail, '#e56a3c', 2.8);
-    stroke(c, trail.slice(5), '#ffbc58', 1.7);
-    stroke(c, trail.slice(9), '#fff3b8', 0.9);
+    stroke(c, trail, '#ffbc58', 1.7, 5);
+    stroke(c, trail, '#fff3b8', 0.9, 9);
     const [x, y] = point(0);
     glow(c, x, y, 6, '#ff9038');
     glint(c, x, y, 3.6, '#fff3b0');
@@ -174,7 +182,7 @@ const constellation: Effects = (c, t, body, front) => {
         path(Math.max(0, comet - i * 0.016)),
       );
       stroke(c, tail, '#c699eb', 1.7);
-      stroke(c, tail.slice(0, 5), '#fff0c9', 0.9);
+      stroke(c, tail, '#fff0c9', 0.9, 0, 5);
       const [x, y] = path(comet);
       glow(c, x, y, 8, '#af9fff');
       glint(c, x, y, 3.4 * wave(comet), '#fff5d4');
