@@ -185,9 +185,6 @@ export function CompanionHero({
               <a className="button button-primary" href={downloadHref} download>
                 <span aria-hidden="true">↓</span> {downloadLabel}
               </a>
-              <a className="hero-demo" href="#showcase">
-                <span aria-hidden="true">▶</span> Real app showcase
-              </a>
             </div>
             <div className="hero-install-brew">
               <BrewInstallPill compact />

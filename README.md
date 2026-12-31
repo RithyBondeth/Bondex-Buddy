@@ -10,6 +10,7 @@ A quiet, pixel-art desktop companion for macOS and Windows, based on the project
 
 ```sh
 brew tap rithybondeth/bondex-buddy https://github.com/RithyBondeth/Bondex-Buddy
+brew trust rithybondeth/bondex-buddy 2>/dev/null || true
 brew install --cask rithybondeth/bondex-buddy/bondex-buddy
 ```
 

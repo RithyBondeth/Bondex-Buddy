@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "test": "node --test scripts/pet-animation.node-test.mjs scripts/habitat-selection.node-test.mjs"
+    "test": "node --test scripts/pet-animation.node-test.mjs scripts/habitat-selection.node-test.mjs scripts/release.node-test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",

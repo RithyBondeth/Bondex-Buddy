@@ -1,17 +1,16 @@
-import { repository } from './companions';
-
+export const REPOSITORY_URL = 'https://github.com/RithyBondeth/Bondex-Buddy';
 export const RELEASE_VERSION = '0.2.0';
 export const RELEASE_TAG = `v${RELEASE_VERSION}`;
 export const MACOS_DMG_FILENAME = 'Bondex.Buddy.dmg';
 
-export const DEFAULT_MACOS_ARM64_URL = `${repository}/releases/latest/download/${MACOS_DMG_FILENAME}`;
-export const RELEASES_PAGE_URL = `${repository}/releases/latest`;
-export const SOURCE_BUILD_URL = `${repository}/tree/main#start-developing`;
+export const DEFAULT_MACOS_ARM64_URL = `${REPOSITORY_URL}/releases/latest/download/${MACOS_DMG_FILENAME}`;
+export const RELEASES_PAGE_URL = `${REPOSITORY_URL}/releases/latest`;
+export const SOURCE_BUILD_URL = `${REPOSITORY_URL}/tree/main#start-developing`;
 
 export const BREW_TAP_NAME = 'rithybondeth/bondex-buddy';
 export const BREW_CASK_NAME = 'bondex-buddy';
 export const BREW_DISPLAY_COMMAND = `brew install --cask ${BREW_TAP_NAME}/${BREW_CASK_NAME}`;
-export const BREW_COPY_COMMAND = `brew tap ${BREW_TAP_NAME} ${repository} && ${BREW_DISPLAY_COMMAND}`;
+export const BREW_COPY_COMMAND = `brew tap ${BREW_TAP_NAME} ${REPOSITORY_URL} && (brew trust ${BREW_TAP_NAME} 2>/dev/null || true) && ${BREW_DISPLAY_COMMAND}`;
 export const BREW_UPGRADE_COMMAND = `brew upgrade --cask ${BREW_CASK_NAME}`;
 export const QUARANTINE_COMMAND =
   'xattr -dr com.apple.quarantine "/Applications/Bondex Buddy.app"';
