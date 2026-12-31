@@ -599,11 +599,6 @@ export async function readSystemVitals(): Promise<SystemVitals> {
   };
 }
 
-export async function readKeepAwake(): Promise<KeepAwakeStatus> {
-  if (native) return invoke('keep_awake_status');
-  return readPreviewAwake();
-}
-
 export async function setKeepAwake(
   active: boolean,
   minutes?: number,

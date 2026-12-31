@@ -1,5 +1,6 @@
+export const SITE_URL = 'https://bondex-buddy.vercel.app';
 export const REPOSITORY_URL = 'https://github.com/RithyBondeth/Bondex-Buddy';
-export const RELEASE_VERSION = '0.2.0';
+export const RELEASE_VERSION = '0.2.1';
 export const RELEASE_TAG = `v${RELEASE_VERSION}`;
 export const MACOS_DMG_FILENAME = 'Bondex.Buddy.dmg';
 

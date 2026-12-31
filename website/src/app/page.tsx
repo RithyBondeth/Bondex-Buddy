@@ -12,7 +12,9 @@ import {
   MACOS_DMG_FILENAME,
   QUARANTINE_COMMAND,
   RELEASE_TAG,
+  RELEASE_VERSION,
   RELEASES_PAGE_URL,
+  SITE_URL,
   SOURCE_BUILD_URL,
 } from '@/lib/release';
 import blueJellyIcon from './icon.png';
@@ -62,8 +64,67 @@ function Brand() {
 
 export default function Home() {
   const { primary, extras } = getReleaseDownloads();
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        name: 'Bondex Buddy',
+        url: SITE_URL,
+      },
+      {
+        '@type': 'SoftwareApplication',
+        name: 'Bondex Buddy',
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'macOS, Windows',
+        softwareVersion: RELEASE_VERSION,
+        url: SITE_URL,
+        downloadUrl: primary.href,
+        releaseNotes: RELEASES_PAGE_URL,
+        image: `${SITE_URL}/opengraph-image`,
+        description:
+          'Eleven animated 60 fps pixel desktop companions with stay-still petting and tricks, a 6-tab modular developer pocket, and two-way local AI agent alerts and Quick Ask for Claude Code, Codex, Gemini CLI, Antigravity, and Cursor.',
+        isAccessibleForFree: true,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+        author: {
+          '@type': 'Person',
+          name: 'Rithy Bondeth',
+          url: 'https://github.com/RithyBondeth',
+        },
+        featureList: [
+          '11 animated 60 fps pixel desktop companions',
+          'Stay-still petting, head-pats, autonomous tricks, and signature abilities',
+          '6-tab modular pocket (Focus, Clipboard, Files, Agents, Notes, Tools) + ⌘K command bar',
+          'Two-way local AI agent alerts, Allow/Deny approvals, usage gauges, and Quick Ask',
+          '100% local Rust + Tauri architecture with zero accounts or telemetry',
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: questions.map(([name, text]) => ({
+          '@type': 'Question',
+          name,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text,
+          },
+        })),
+      },
+    ],
+  };
+
   return (
     <FieldBackground>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+        }}
+      />
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>

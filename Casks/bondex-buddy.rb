@@ -1,6 +1,6 @@
 cask "bondex-buddy" do
-  version "0.2.0"
-  sha256 "36cb4af9c2bbd0e9ad423827bf467af2217cac06600f7a7b5339275268152f73"
+  version "0.2.1"
+  sha256 "b420a905685097f08c9842628bb09d0fc0c1c8a265f250c6cb6a5f0916b4e8f0"
 
   url "https://github.com/RithyBondeth/Bondex-Buddy/releases/download/v#{version}/Bondex.Buddy.dmg"
   name "Bondex Buddy"

@@ -2,7 +2,7 @@
 
 A quiet, pixel-art desktop companion for macOS and Windows, based on the project plan in `docs/`.
 
-**Website:** [bondex-buddy.vercel.app](https://bondex-buddy.vercel.app) · **Download:** [Latest macOS Release (`v0.2.0`)](https://github.com/RithyBondeth/Bondex-Buddy/releases/latest)
+**Website:** [bondex-buddy.vercel.app](https://bondex-buddy.vercel.app) · **Download:** [Latest macOS Release (`v0.2.1`)](https://github.com/RithyBondeth/Bondex-Buddy/releases/latest)
 
 ## Install (macOS Apple Silicon)
 

@@ -72,24 +72,27 @@ const spiritAnchors = {
 function opaqueBounds(
   image: HTMLImageElement,
 ): [number, number, number, number] {
+  const width = image.naturalWidth;
+  const height = image.naturalHeight;
   const source = document.createElement('canvas');
-  source.width = image.naturalWidth;
-  source.height = image.naturalHeight;
+  source.width = width;
+  source.height = height;
   const context = source.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Canvas is unavailable.');
   context.drawImage(image, 0, 0);
-  const { data } = context.getImageData(0, 0, source.width, source.height);
-  let left = source.width;
-  let top = source.height;
+  const { data } = context.getImageData(0, 0, width, height);
+  let left = width;
+  let top = height;
   let right = -1;
   let bottom = -1;
-  for (let y = 0; y < source.height; y++) {
-    for (let x = 0; x < source.width; x++) {
-      if (data[(y * source.width + x) * 4 + 3]! < 128) continue;
-      left = Math.min(left, x);
-      top = Math.min(top, y);
-      right = Math.max(right, x);
-      bottom = Math.max(bottom, y);
+  for (let y = 0; y < height; y++) {
+    const rowOffset = y * width * 4 + 3;
+    for (let x = 0; x < width; x++) {
+      if (data[rowOffset + x * 4]! < 128) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
     }
   }
   if (right < left) throw new Error('The fox artwork is empty.');
@@ -169,7 +172,7 @@ export async function createHabitatRenderer(
       const sprite = document.createElement('canvas');
       sprite.width = Math.round(bounds[2] * ratio);
       sprite.height = Math.round(bounds[3] * ratio);
-      const pixels = sprite.getContext('2d');
+      const pixels = sprite.getContext('2d', { willReadFrequently: true });
       if (!pixels) throw new Error('Canvas is unavailable.');
       pixels.imageSmoothingEnabled = false;
       pixels.drawImage(image, ...bounds, 0, 0, sprite.width, sprite.height);
@@ -589,15 +592,17 @@ export async function createHabitatRenderer(
       canvas.width,
       canvas.height,
     );
+    const count = canvas.width * canvas.height;
     let signature = 2166136261;
-    let mask: number[] = Array.from(
-      { length: canvas.width * canvas.height },
-      (_, pixel) => {
-        if (!data[pixel * 4 + 3]) return 0;
+    let mask: number[] = new Array<number>(count);
+    for (let pixel = 0; pixel < count; pixel++) {
+      if (data[pixel * 4 + 3]) {
         signature = Math.imul(signature ^ pixel, 16777619);
-        return 1;
-      },
-    );
+        mask[pixel] = 1;
+      } else {
+        mask[pixel] = 0;
+      }
+    }
     // Share identical silhouettes so color-only pose changes trigger zero native IPC.
     for (const existing of maskCache.values()) {
       if (

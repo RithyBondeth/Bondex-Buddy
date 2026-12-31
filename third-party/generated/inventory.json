@@ -7,8 +7,8 @@
     "x86_64-pc-windows-msvc"
   ],
   "locks": {
-    "package-lock.json": "630ec1f20109d904b6e7cca8daf5da3f20d9f1a040273af59a4b93de4bd7889a",
-    "src-tauri/Cargo.lock": "ed39ae43b086091ef8047687d8c0cb8632a8ad88110ae711741bad067a6495d9"
+    "package-lock.json": "8965095494eec6bd9f842b6d46cbd93253b6153e161b25c63f1feb6c2669235f",
+    "src-tauri/Cargo.lock": "43f5f04caf776fe4dec79eb96a50b96abd8165f156713bab65ed0a6a354b80ae"
   },
   "packageCount": 315,
   "uniqueLicenseFiles": 199,
