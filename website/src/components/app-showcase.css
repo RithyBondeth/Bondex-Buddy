@@ -93,14 +93,14 @@
 
 /* Primary Cinematic macOS Desktop Shell */
 .showcase-desktop-shell {
-  border-radius: 22px;
+  border-radius: 24px;
   border: 1px solid
-    color-mix(in srgb, var(--pocket-color, #69def5) 28%, #283752);
-  background: linear-gradient(160deg, #10192b, #0a101d);
+    color-mix(in srgb, var(--pocket-color, #69def5) 32%, #283752);
+  background: linear-gradient(160deg, #111b2e, #090f1c);
   box-shadow:
-    0 28px 64px -32px #000000e0,
-    0 0 0 1px #ffffff0a inset,
-    inset 0 1px 0 #ffffff22;
+    0 32px 72px -30px #000000ea,
+    0 0 0 1px #ffffff0c inset,
+    inset 0 1px 0 #ffffff2a;
   overflow: hidden;
 }
 
@@ -200,13 +200,14 @@
   border-color: color-mix(in srgb, var(--pocket-color, #69def5) 75%, white 10%);
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--pocket-color, #69def5) 18%, #142238),
+    color-mix(in srgb, var(--pocket-color, #69def5) 20%, #142238),
     #111b2e
   );
   color: #ffffff;
   box-shadow:
-    0 8px 24px -14px var(--pocket-color, #69def5),
-    inset 0 1px 0 #ffffff22;
+    inset 3px 0 0 var(--pocket-color, #69def5),
+    0 10px 26px -14px var(--pocket-color, #69def5),
+    inset 0 1px 0 #ffffff24;
 }
 
 .rail-num {
@@ -573,24 +574,45 @@
 
 .bento-lab-canvas {
   position: relative;
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1px solid
-    color-mix(in srgb, var(--pocket-color, #69def5) 26%, #24344e);
+    color-mix(in srgb, var(--pocket-color, #69def5) 30%, #24344e);
   background:
     radial-gradient(
       circle at 50% 62%,
-      color-mix(in srgb, var(--pocket-color, #69def5) 20%, transparent),
-      transparent 62%
+      color-mix(in srgb, var(--pocket-color, #69def5) 24%, transparent),
+      transparent 60%
     ),
-    radial-gradient(#ffffff10 1px, transparent 1px) 0 0 / 16px 16px,
-    #090f1b;
+    radial-gradient(#ffffff12 1px, transparent 1px) 0 0 / 16px 16px,
+    #080e1a;
+  box-shadow: inset 0 1px 0 #ffffff1c;
   padding: 18px 18px 16px;
   display: grid;
   justify-items: center;
   align-content: space-between;
   gap: 20px;
-  min-height: 258px;
+  min-height: 262px;
   overflow: hidden;
+}
+
+.bento-lab-canvas::after {
+  content: '';
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: 144px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--pocket-color, #69def5) 32%, transparent),
+    transparent 72%
+  );
+  border: 1px solid
+    color-mix(in srgb, var(--pocket-color, #69def5) 24%, transparent);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .bento-lab-status {
@@ -662,6 +684,8 @@
   font: 650 10.5px/1 var(--field-mono);
   padding: 4px 8px;
   border-radius: 6px;
+  border: 1px solid #ffffff1c;
+  box-shadow: 0 2px 0 #00000066;
   background: #ffffff14;
   color: var(--pocket-color, #69def5);
   white-space: nowrap;
@@ -755,16 +779,18 @@
 }
 
 .bento-metrics-strip > div {
-  padding: 20px 16px;
-  background: #0d1525;
+  padding: 22px 16px;
+  background: linear-gradient(180deg, #0f182a, #0b1220);
   display: grid;
-  gap: 4px;
+  gap: 5px;
   text-align: center;
 }
 
 .bento-metrics-strip strong {
   font: 650 clamp(24px, 2.3vw, 34px)/1 var(--font-pixel);
   color: var(--pocket-color, #69def5);
+  text-shadow: 0 0 24px
+    color-mix(in srgb, var(--pocket-color, #69def5) 34%, transparent);
 }
 
 .bento-metrics-strip span {

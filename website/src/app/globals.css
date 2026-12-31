@@ -209,26 +209,6 @@ button:focus-visible {
 .button:hover .button-arrow {
   transform: translate(1px, -1px);
 }
-.motion-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  min-inline-size: 100px;
-  border-radius: 999px;
-  padding-inline: 8px;
-  color: var(--muted-foreground);
-  font-size: 11px;
-  white-space: nowrap;
-  transition: color 220ms var(--ease-out);
-}
-.motion-toggle:hover {
-  color: var(--foreground);
-}
-.motion-toggle-icon {
-  font-size: 15px;
-  line-height: 1;
-}
 .text-link {
   display: inline-flex;
   align-items: center;
@@ -642,15 +622,6 @@ h2 {
 .footer-top a:hover {
   text-decoration: underline;
 }
-[data-motion-paused='true'] *,
-[data-motion-paused='true'] *::before,
-[data-motion-paused='true'] *::after {
-  animation: none !important;
-  transition-duration: 0s !important;
-}
-html:has([data-motion-paused='true']) {
-  scroll-behavior: auto;
-}
 @container (width < 48rem) {
   .sc-fallback {
     top: 14svh;
@@ -684,16 +655,6 @@ html:has([data-motion-paused='true']) {
   }
   .site-header nav > a:not(.button) {
     display: none;
-  }
-  .motion-toggle {
-    min-inline-size: 36px;
-    padding: 6px;
-  }
-  .motion-toggle-label {
-    display: none;
-  }
-  .motion-toggle-icon {
-    font-size: 18px;
   }
   .button-small {
     padding: 10px 12px;
@@ -805,12 +766,6 @@ html:has([data-motion-paused='true']) {
   .site-header .button-arrow {
     width: 21px;
     height: 21px;
-  }
-  .site-header .motion-toggle {
-    justify-content: center;
-    min-inline-size: 36px;
-    min-block-size: 36px;
-    padding: 4px;
   }
 }
 @media (max-width: 420px) {

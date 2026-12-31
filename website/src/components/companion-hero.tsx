@@ -20,7 +20,6 @@ import {
   reduceHabitatSelection,
 } from '@/lib/habitat-selection';
 import { avengers, companions } from '@/lib/companions';
-import { easeOut } from '@/lib/motion';
 import { readPreference, writePreference } from '@/lib/local-preferences';
 import { isTinyPixelSprite, preloadPetImage } from '@/lib/pet-assets';
 import { useCalmMotion } from '@/components/motion-preferences';
@@ -307,10 +306,11 @@ export function CompanionHero({
                       <motion.span
                         className="choice-indicator"
                         layoutId="pet-choice-indicator"
-                        transition={{
-                          duration: reduce ? 0 : 0.3,
-                          ease: easeOut,
-                        }}
+                        transition={
+                          reduce
+                            ? { duration: 0 }
+                            : { type: 'spring', stiffness: 420, damping: 32 }
+                        }
                       />
                     )}
                   </button>

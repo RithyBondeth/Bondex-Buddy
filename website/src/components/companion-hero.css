@@ -4,10 +4,11 @@
   --gutter: max(6%, calc((100vw - 1268px) / 2));
   background:
     radial-gradient(
-      ellipse 52% 62% at 24% 38%,
-      color-mix(in srgb, var(--pocket-color, #69def5) 11%, transparent),
-      transparent 72%
+      ellipse 56% 64% at 22% 36%,
+      color-mix(in srgb, var(--pocket-color, #69def5) 14%, transparent),
+      transparent 70%
     ),
+    radial-gradient(#ffffff0a 1px, transparent 1px) 0 0 / 24px 24px,
     var(--night);
   color: #f5f8ff;
 }
@@ -71,51 +72,66 @@
 }
 .hero h1 {
   margin: 18px 0;
-  font-size: clamp(62px, 7vw, 109px);
-  font-weight: 620;
+  font-size: clamp(62px, 7vw, 108px);
+  font-weight: 640;
   line-height: 0.96;
   letter-spacing: -0.075em;
+  background: linear-gradient(180deg, #ffffff 36%, #c6dbf0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .hero h1 > span {
   font-family: var(--font-pixel);
   font-weight: 550;
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
   color: var(--pocket-color);
   letter-spacing: -0.065em;
+  text-shadow: 0 0 38px
+    color-mix(in srgb, var(--pocket-color, #69def5) 36%, transparent);
 }
 .hero-description {
-  max-width: 36ch;
-  color: #c4d0e0;
-  font-size: clamp(16px, 1.35vw, 20px);
-  line-height: 1.55;
+  max-width: 38ch;
+  color: #c2d2e4;
+  font-size: clamp(16px, 1.35vw, 19.5px);
+  line-height: 1.58;
 }
 .hero-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px 23px;
-  margin-top: 25px;
+  gap: 14px 20px;
+  margin-top: 26px;
 }
 .hero-actions .button {
-  background: var(--pocket-color);
+  min-height: 50px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pocket-color, #69def5) 84%, white),
+    var(--pocket-color, #69def5)
+  );
   border-color: transparent;
-  color: #09131f;
-  font-size: 14px;
-  font-weight: 700;
-  padding-inline: 22px;
+  border-radius: 13px;
+  color: #08121d;
+  font-size: 14.5px;
+  font-weight: 720;
+  padding-inline: 24px;
   box-shadow:
-    inset 0 1px 0 #ffffff85,
-    0 14px 32px -14px
-      color-mix(in srgb, var(--pocket-color, #69def5) 85%, transparent);
+    inset 0 1px 0 #ffffffa6,
+    0 18px 36px -14px
+      color-mix(in srgb, var(--pocket-color, #69def5) 88%, transparent);
 }
 .hero-actions .button:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   filter: brightness(1.06);
 }
 .hero-install-brew {
   display: grid;
   justify-items: start;
-  gap: 7px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 15px;
   max-width: 100%;
 }
 .hero-install-note {
@@ -138,13 +154,14 @@
   margin-top: 20px;
 }
 .hero-badges span {
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid #ffffff16;
-  background: #0e1626eb;
-  color: #c2d4e8;
+  border: 1px solid #ffffff1a;
+  background: linear-gradient(180deg, #121c30eb, #0c1424eb);
+  color: #cadbeb;
   font: 600 11px/1.3 var(--field-mono);
   letter-spacing: 0.02em;
+  box-shadow: inset 0 1px 0 #ffffff10;
 }
 .platforms {
   margin-top: 15px;
@@ -176,23 +193,29 @@
   position: absolute;
   z-index: 3;
   right: max(9%, calc((100vw - 1268px) / 2));
-  bottom: 23px;
+  bottom: 22px;
   display: grid;
   text-align: right;
   gap: 3px;
-  padding: 6px 12px;
-  border-right: 2px solid var(--pocket-color);
-  background: linear-gradient(90deg, transparent, #07101ac7);
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid #ffffff1c;
+  border-right: 2.5px solid var(--pocket-color);
+  background: linear-gradient(135deg, #07101ad6, #0a1626eb);
+  box-shadow:
+    0 12px 28px -12px #000000c0,
+    inset 0 1px 0 #ffffff18;
   text-shadow: 0 1px 4px #07101a;
   pointer-events: none;
 }
 .habitat-light {
-  font: 500 11px/1.4 var(--field-mono);
-  color: #e2efff;
-  letter-spacing: 0.06em;
+  font: 600 10.5px/1.4 var(--field-mono);
+  color: color-mix(in srgb, var(--pocket-color, #69def5) 68%, #ffffff);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .habitat-title {
-  font: 600 clamp(20px, 2vw, 29px)/1.1 var(--font-pixel);
+  font: 600 clamp(19px, 1.9vw, 27px)/1.1 var(--font-pixel);
 }
 .habitat-dock {
   position: relative;
@@ -203,8 +226,14 @@
   gap: clamp(16px, 3vw, 50px);
   padding: 22px var(--gutter) 18px;
   border-block: 1px solid #ffffff16;
-  background: linear-gradient(125deg, #101829, #0a101d);
-  box-shadow: inset 0 1px 0 #ffffff12;
+  background:
+    radial-gradient(
+      ellipse 45% 90% at 50% 0%,
+      color-mix(in srgb, var(--pocket-color, #69def5) 10%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #0f182a, #090f1b);
+  box-shadow: inset 0 1px 0 #ffffff18;
 }
 .dock-heading h2 {
   font: 600 clamp(19px, 1.8vw, 26px)/1.1 var(--font-sans);
@@ -249,16 +278,17 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 6px 8px;
-  min-height: 54px;
+  padding: 7px 10px;
+  min-height: 56px;
   min-width: 0;
-  background: #202b3c;
-  border: 1px solid #ffffff1f;
-  border-radius: 11px;
+  background: #1b2638;
+  border: 1px solid #ffffff1c;
+  border-radius: 12px;
   color: #dfe9f4;
   font: 600 15px/1.1 var(--font-pixel);
   transition:
-    background 160ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
     transform 200ms var(--ease-out);
 }
 .pet-choice img {
@@ -269,10 +299,12 @@
   transition: transform 220ms var(--ease-out);
 }
 .pet-choice:hover {
-  background: #2a384c;
+  background: #25344b;
+  border-color: #ffffff30;
+  transform: translateY(-1px);
 }
 .pet-choice:hover img {
-  transform: translateY(-2px);
+  transform: translateY(-2px) scale(1.06);
 }
 .pet-choice:active {
   transform: scale(0.97);
@@ -305,11 +337,11 @@
   padding: 5px 3px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-motion-paused='false'] .hero-copy {
+  .hero-copy {
     animation: hero-arrive 520ms var(--ease-out) both;
   }
-  [data-motion-paused='false'] .hero h1 > span,
-  [data-motion-paused='false'] .hero-eyebrow {
+  .hero h1 > span,
+  .hero-eyebrow {
     transition: color 320ms ease;
   }
 }
@@ -503,9 +535,7 @@
   opacity: 0.16;
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-motion-paused='false']
-    .habitat-layer[aria-hidden='false']
-    .habitat-background {
+  .habitat-layer[aria-hidden='false'] .habitat-background {
     animation: habitat-arrive 560ms cubic-bezier(0.19, 1, 0.22, 1) both;
   }
 }

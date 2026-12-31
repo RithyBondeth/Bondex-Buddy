@@ -182,7 +182,11 @@ export function FocusPlayground() {
                 <motion.span
                   className="ritual-indicator"
                   layoutId="ritual-indicator"
-                  transition={{ duration: reduce ? 0 : 0.3, ease: easeOut }}
+                  transition={
+                    reduce
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 420, damping: 32 }
+                  }
                 />
               )}
               {item.label}

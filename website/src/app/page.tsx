@@ -2,7 +2,6 @@ import Image from 'next/image';
 import { FieldBackground } from '@/components/field-background';
 import { CompanionHero } from '@/components/companion-hero';
 import { FocusPlayground } from '@/components/focus-playground';
-import { MotionToggle } from '@/components/motion-preferences';
 import { Reveal } from '@/components/ui/reveal';
 import { PocketGuide } from '@/components/pocket-guide';
 import { BrewInstallPill } from '@/components/brew-install-pill';
@@ -77,9 +76,8 @@ export default function Home() {
             <a href="#companions">Companions</a>
             <a href="#avengers">Avengers</a>
           </div>
-          <MotionToggle />
           <a className="button button-small" href="#get-the-app">
-            Download
+            <span aria-hidden="true">↓</span> Download
           </a>
         </nav>
       </header>
@@ -270,6 +268,7 @@ export default function Home() {
       <footer className="field-footer">
         <Brand />
         <div>
+          <span className="field-footer-version">{RELEASE_TAG}</span>
           <a href={repository + '/blob/develop/PRIVACY.md'}>Privacy</a>
           <a href={repository}>GitHub</a>
           <a href="#main-content">Back to top</a>
